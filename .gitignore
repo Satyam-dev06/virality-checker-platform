@@ -1,0 +1,59 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Build & compilation artifacts
+dist/
+build/
+out/
+.next/
+*.tsbuildinfo
+
+# Test & coverage outputs
+coverage/
+.nyc_output/
+.vitest/
+playwright-report/
+test-results/
+
+# Environment & secret files (keep *.example templates tracked)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+*.p12
+
+# Local database / dump files
+*.db
+*.sqlite
+*.sqlite3
+*.sql.gz
+*.dump
+
+# Logs & runtime
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+pids/
+*.pid
+*.seed
+
+# OS & editor artifacts
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Misc caches
+.cache/
+.eslintcache
+tmp/
+temp/

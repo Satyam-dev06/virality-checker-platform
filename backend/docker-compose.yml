@@ -1,0 +1,31 @@
+# Local PostgreSQL for the Virality Checker backend (Phase 4).
+#
+# Usage:
+#   docker compose up -d        # start Postgres
+#   docker compose down         # stop (data persists in the named volume)
+#   docker compose down -v      # stop AND delete data
+#
+# Credentials here are for LOCAL DEVELOPMENT ONLY and match the default
+# DATABASE_URL in .env.example. Never reuse them in any shared environment.
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: virality-checker-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: virality
+      POSTGRES_PASSWORD: virality
+      POSTGRES_DB: virality_checker
+    ports:
+      - "5432:5432"
+    volumes:
+      - virality_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U virality -d virality_checker"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  virality_pgdata:
