@@ -1,6 +1,6 @@
 # Project Roadmap — Virality Checker Platform
 
-**SDLC Phase:** Phase 1 — Baseline Assessment and Requirement Analysis  
+**SDLC Phase:** Phase 2 — System Analysis & Design  
 **Date:** 2026-12-09
 
 ---
@@ -9,10 +9,10 @@
 
 | SDLC Phase | Focus | Status |
 |---|---|---|
-| **Phase 1** | Baseline Assessment, Requirement Analysis & Git/GitHub Setup | **Current Phase** (Audit, 7 baseline docs, CHANGELOG & Git setup complete) |
-| **Phase 2** | System Analysis & Architecture Design | **Next** (Awaiting approval) |
+| **Phase 1** | Baseline Assessment, Requirement Analysis & Git/GitHub Setup | **Completed** (`a59beae`) |
+| **Phase 2** | System Analysis & Architecture Design | **Current Phase** (Design docs complete — awaiting review & approval) |
 | **Phase 3** | Stabilization, Bug Fixes & Shared Workspace Refactor | Planned |
-| **Phase 4** | Full-Stack Feature Completion (Dashboard, Ideas, Trends, Startup, DB Migrations) | Planned |
+| **Phase 4** | Full-Stack Feature Completion (Dashboard, Ideas, Trends, Startup, Product, Campaign Simulator, Migrations) | Planned |
 | **Phase 5** | Authentication, Security Hardening & Redis Caching | Planned |
 | **Phase 6** | ML Pipeline & FastAPI Service Integration (README Stages 2–5) | Planned |
 | **Phase 7** | QA, Live Integration/E2E Testing, CI/CD & Deployment | Planned |
@@ -21,12 +21,9 @@
 
 ## 2. Detailed Milestone Plan
 
-### Phase 2: System Analysis & Design (Immediate Next Step)
-- Finalize monorepo package layout (`packages/shared` for types, validation, and heuristic scoring).
-- Design OpenAPI / TypeBox contracts for Dashboard Summary, Ideas, Trends, Startup Analyzer, and Auth.
-- Design Prisma schema extensions (`User`, `ContentIdea`, `StartupAnalysis`, `TrendTopic`, `userId` FK) and initial baseline Prisma migration strategy.
-- Define UI/chart bug-fix specifications (`ScoreRing`, `ScoreBar`, `ScoreDistributionChart`, `AnalysisForm`, `AnalysisResults`, `TrendsPage`).
-- Define Auth & ML fallback architecture diagrams.
+### Phase 2: System Analysis & Design (Completed — Awaiting Approval)
+- Authored `SAD.md`, `DATABASE_DESIGN.md`, `API_SPECIFICATION.md`, `ML_ARCHITECTURE.md`, `SYSTEM_DIAGRAMS.md`, and `TECHNICAL_DECISIONS.md`.
+- Defined `@virality/shared` monorepo package strategy, explicit scoring/simulation provenance taxonomy, Prisma migration sequence, Auth/Security architecture, and staged ML pipeline.
 
 ### Milestone A (Phase 3): Codebase Stabilization & Shared Package
 - Initialize Git repository with proper root `.gitignore`; resolve OneDrive `ReparsePoint` tooling issue for reliable `vitest`, `eslint`, and `next build`.
@@ -41,6 +38,7 @@
 - **Content Ideas (`/ideas`):** Add `POST /api/ideas/generate`, optional saved-ideas persistence, and "Analyze this idea" handoff to `/analyze`.
 - **Startup Analyzer (`/startup`):** Add `POST /api/startup/analyze` and history persistence.
 - **Trends (`/trends`):** Move trend delivery behind `GET /api/trends` with explicit source/mock labeling, ready for authorized external trend APIs.
+- **Product Predictor (`/products`) & Campaign Simulator (`/campaigns`):** Implement persistence, API endpoints, and statistical/simulation engines (`p10`/`p50`/`p90` bounded ranges).
 
 ### Milestone C (Phase 5): Security, Authentication & Caching
 - Implement `User` model + authentication (signup/login/session or JWT) and enforce `userId` scoping across all user-owned endpoints.
