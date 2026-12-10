@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { analyzeContent, ApiError, checkApiHealth } from '@/lib/api';
 import {
+  MAX_ENGAGEMENT_METRIC,
   buildAnalyzePayload,
   buildHistoricalEngagement,
   parseOptionalInt,
@@ -325,6 +326,95 @@ describe('Stabilization regression tests', () => {
         likes: 250,
         comments: 0,
       });
+    });
+
+    it('enforces historical engagement boundaries (0, 1e12 max, max+1, negative, decimal, unsafe JS integer)', async () => {
+      // Zero and chosen maximum (1_000_000_000_000) accepted and serialized cleanly
+      const maxPayload = buildAnalyzePayload({
+        ...baseFormValues,
+        historicalViews: String(MAX_ENGAGEMENT_METRIC),
+        historicalLikes: '1e12',
+        historicalComments: '0',
+        historicalShares: '5000000000',
+      });
+      expect(maxPayload.historicalEngagement).toEqual({
+        views: MAX_ENGAGEMENT_METRIC,
+        likes: MAX_ENGAGEMENT_METRIC,
+        comments: 0,
+        shares: 5_000_000_000,
+      });
+
+      const fetchMock = vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          success: true,
+          data: {
+            id: '33333333-3333-3333-3333-333333333333',
+            title: maxPayload.title,
+            description: maxPayload.description,
+            platform: maxPayload.platform,
+            category: maxPayload.category,
+            targetAudience: maxPayload.targetAudience,
+            hashtags: [],
+            createdAt: '2026-12-10T00:00:00.000Z',
+            viralityScore: 70,
+            potentialLevel: 'high',
+            hookStrength: 70,
+            audienceRelevance: 70,
+            novelty: 70,
+            shareability: 70,
+            emotionalAppeal: 70,
+            trendAlignment: 70,
+            strengths: ['Good'],
+            weaknesses: [],
+            improvements: [],
+            alternativeHooks: [],
+            contentVariations: [],
+            platformSuggestions: [],
+            historicalDataUsed: true,
+            historicalEngagement: maxPayload.historicalEngagement,
+            isPrototype: true,
+          },
+        }),
+      });
+      vi.stubGlobal('fetch', fetchMock);
+      await analyzeContent(maxPayload);
+      const sent = JSON.parse((fetchMock.mock.calls[0]?.[1] as RequestInit).body as string);
+      expect(sent.historicalEngagement).toEqual({
+        views: 1_000_000_000_000,
+        likes: 1_000_000_000_000,
+        comments: 0,
+        shares: 5_000_000_000,
+      });
+
+      // One above max (1_000_000_000_001) rejected consistently
+      const overMax = String(MAX_ENGAGEMENT_METRIC + 1);
+      expect(validateAnalyzeForm({ ...baseFormValues, historicalViews: overMax }).valid).toBe(false);
+      expect(() => buildAnalyzePayload({ ...baseFormValues, historicalViews: overMax })).toThrow();
+      expect(() =>
+        buildHistoricalEngagement({
+          historicalViews: overMax,
+          historicalLikes: '',
+          historicalComments: '',
+          historicalShares: '',
+        })
+      ).toThrow();
+
+      // Unsafe JS integers (> Number.MAX_SAFE_INTEGER) rejected
+      for (const unsafe of ['9007199254740992', '1e20']) {
+        expect(parseOptionalInt(unsafe)).toBeUndefined();
+        expect(validateAnalyzeForm({ ...baseFormValues, historicalLikes: unsafe }).valid).toBe(false);
+        expect(() => buildAnalyzePayload({ ...baseFormValues, historicalLikes: unsafe })).toThrow();
+        expect(() =>
+          buildHistoricalEngagement({
+            historicalViews: '',
+            historicalLikes: unsafe,
+            historicalComments: '',
+            historicalShares: '',
+          })
+        ).toThrow();
+      }
     });
   });
 });

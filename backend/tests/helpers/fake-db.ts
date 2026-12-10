@@ -8,6 +8,35 @@
 import { randomUUID } from 'node:crypto';
 import type { DbClient } from '../../src/db/prisma';
 
+const PG_INT4_MIN = -2_147_483_648;
+const PG_INT4_MAX = 2_147_483_647;
+const PG_BIGINT_MIN = -9_223_372_036_854_775_808n;
+const PG_BIGINT_MAX = 9_223_372_036_854_775_807n;
+
+function toFakePgInt4(value: unknown, column: string): number | null {
+  if (value == null) return null;
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < PG_INT4_MIN || value > PG_INT4_MAX) {
+    throw new Error(`value "${String(value)}" is out of range for type integer (${column})`);
+  }
+  return value;
+}
+
+function toFakePgBigInt(value: unknown, column: string): bigint | null {
+  if (value == null) return null;
+  let bi: bigint;
+  if (typeof value === 'bigint') {
+    bi = value;
+  } else if (typeof value === 'number' && Number.isSafeInteger(value)) {
+    bi = BigInt(value);
+  } else {
+    throw new Error(`invalid input syntax for type bigint (${column}): ${String(value)}`);
+  }
+  if (bi < PG_BIGINT_MIN || bi > PG_BIGINT_MAX) {
+    throw new Error(`value "${bi.toString()}" is out of range for type bigint (${column})`);
+  }
+  return bi;
+}
+
 interface Row {
   id: string;
   title: string;
@@ -17,10 +46,10 @@ interface Row {
   targetAudience: string;
   hashtags: string[];
   creatorFollowerCount: number | null;
-  historicalViews: number | null;
-  historicalLikes: number | null;
-  historicalComments: number | null;
-  historicalShares: number | null;
+  historicalViews: bigint | null;
+  historicalLikes: bigint | null;
+  historicalComments: bigint | null;
+  historicalShares: bigint | null;
   overallScore: number;
   potentialLevel: string;
   factorScores: unknown;
@@ -36,6 +65,16 @@ interface Row {
   createdAt: Date;
   updatedAt: Date;
 }
+
+type InsertRow = Omit<
+  Row,
+  'historicalViews' | 'historicalLikes' | 'historicalComments' | 'historicalShares'
+> & {
+  historicalViews?: bigint | number | null;
+  historicalLikes?: bigint | number | null;
+  historicalComments?: bigint | number | null;
+  historicalShares?: bigint | number | null;
+};
 
 type Where = {
   platform?: string;
@@ -54,7 +93,7 @@ export interface FakeDbControls {
   /** All stored rows, for assertions. */
   rows(): Row[];
   /** Insert a raw row (test convenience). */
-  insert(row: Partial<Row>): Row;
+  insert(row: Partial<InsertRow>): Row;
   /** Remove every stored row (test isolation between cases). */
   clear(): void;
 }
@@ -120,11 +159,11 @@ export function createFakeDb(): FakeDb {
         category: String(data.category ?? ''),
         targetAudience: String(data.targetAudience ?? ''),
         hashtags: (data.hashtags as string[]) ?? [],
-        creatorFollowerCount: (data.creatorFollowerCount as number) ?? null,
-        historicalViews: (data.historicalViews as number) ?? null,
-        historicalLikes: (data.historicalLikes as number) ?? null,
-        historicalComments: (data.historicalComments as number) ?? null,
-        historicalShares: (data.historicalShares as number) ?? null,
+        creatorFollowerCount: toFakePgInt4(data.creatorFollowerCount, 'creator_follower_count'),
+        historicalViews: toFakePgBigInt(data.historicalViews, 'historical_views'),
+        historicalLikes: toFakePgBigInt(data.historicalLikes, 'historical_likes'),
+        historicalComments: toFakePgBigInt(data.historicalComments, 'historical_comments'),
+        historicalShares: toFakePgBigInt(data.historicalShares, 'historical_shares'),
         overallScore: Number(data.overallScore ?? 0),
         potentialLevel: String(data.potentialLevel ?? 'low'),
         factorScores: data.factorScores,
@@ -210,7 +249,7 @@ export function createFakeDb(): FakeDb {
     rows() {
       return [...store.values()];
     },
-    insert(partial: Partial<Row>) {
+    insert(partial: Partial<InsertRow>) {
       const now = new Date();
       const row: Row = {
         id: partial.id ?? randomUUID(),
@@ -221,10 +260,10 @@ export function createFakeDb(): FakeDb {
         targetAudience: partial.targetAudience ?? 'General Audience',
         hashtags: partial.hashtags ?? [],
         creatorFollowerCount: partial.creatorFollowerCount ?? null,
-        historicalViews: partial.historicalViews ?? null,
-        historicalLikes: partial.historicalLikes ?? null,
-        historicalComments: partial.historicalComments ?? null,
-        historicalShares: partial.historicalShares ?? null,
+        historicalViews: toFakePgBigInt(partial.historicalViews, 'historical_views'),
+        historicalLikes: toFakePgBigInt(partial.historicalLikes, 'historical_likes'),
+        historicalComments: toFakePgBigInt(partial.historicalComments, 'historical_comments'),
+        historicalShares: toFakePgBigInt(partial.historicalShares, 'historical_shares'),
         overallScore: partial.overallScore ?? 50,
         potentialLevel: partial.potentialLevel ?? 'medium',
         factorScores: partial.factorScores ?? {

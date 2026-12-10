@@ -23,6 +23,7 @@ import {
   DEFAULT_PAGE_SIZE,
   type AnalysisPersistence,
 } from '../src/services/analysis-persistence.service';
+import { MAX_HISTORICAL_ENGAGEMENT_METRIC } from '../src/schemas/analysis.schema';
 
 const VALID_BODY = {
   title: '5 AI Tools That Will Change Your Workflow',
@@ -149,6 +150,114 @@ describe('persistence service — create/getById', () => {
     });
     const fetched = await persistence.getById(saved.id);
     expect(fetched!.historicalEngagement).toEqual({ views: 1000, likes: 200 });
+  });
+
+  it('round-trips zero and multi-billion BigInt historical engagement values cleanly as safe JS numbers', async () => {
+    const saved = await persistence.create({
+      title: 'BigInt engagement bounds',
+      description: 'Verifies 0, values above INT4 max, and the 1e12 upper bound.',
+      platform: 'youtube-shorts',
+      category: 'Tech & Innovation',
+      targetAudience: 'Tech Enthusiasts',
+      hashtags: [],
+      historicalEngagement: {
+        views: MAX_HISTORICAL_ENGAGEMENT_METRIC,
+        likes: 5_000_000_000, // exceeds 32-bit PostgreSQL INT4 max (2,147,483,647)
+        comments: 0,
+        shares: 250_000,
+      },
+      overallScore: 75,
+      potentialLevel: 'high',
+      factorScores: {
+        hookStrength: 75,
+        audienceRelevance: 75,
+        novelty: 75,
+        shareability: 75,
+        emotionalAppeal: 75,
+        trendAlignment: 75,
+      },
+      strengths: [],
+      weaknesses: [],
+      improvements: [],
+      alternativeHooks: [],
+      contentVariations: [],
+      platformSuggestions: [],
+      isPrototype: true,
+      historicalDataUsed: true,
+    });
+
+    // Underlying store holds native bigint values mirroring Prisma BigInt? columns.
+    const rawRow = fake.controls.rows().find((r) => r.id === saved.id)!;
+    expect(typeof rawRow.historicalViews).toBe('bigint');
+    expect(rawRow.historicalViews).toBe(1_000_000_000_000n);
+    expect(rawRow.historicalLikes).toBe(5_000_000_000n);
+    expect(rawRow.historicalComments).toBe(0n);
+
+    const fetched = await persistence.getById(saved.id);
+    expect(fetched!.historicalEngagement).toEqual({
+      views: MAX_HISTORICAL_ENGAGEMENT_METRIC,
+      likes: 5_000_000_000,
+      comments: 0,
+      shares: 250_000,
+    });
+    expect(() => JSON.stringify(fetched)).not.toThrow();
+  });
+
+  it('rejects out-of-range, negative, decimal, and unsafe historical engagement inputs on create', async () => {
+    const baseCreate = {
+      title: 'Invalid bounds',
+      description: 'A description long enough to satisfy length requirements.',
+      platform: 'x',
+      category: 'Other',
+      targetAudience: 'General Audience',
+      hashtags: [],
+      overallScore: 50,
+      potentialLevel: 'medium' as const,
+      factorScores: {
+        hookStrength: 50,
+        audienceRelevance: 50,
+        novelty: 50,
+        shareability: 50,
+        emotionalAppeal: 50,
+        trendAlignment: 50,
+      },
+      strengths: [],
+      weaknesses: [],
+      improvements: [],
+      alternativeHooks: [],
+      contentVariations: [],
+      platformSuggestions: [],
+      isPrototype: true,
+      historicalDataUsed: false,
+    };
+
+    for (const invalidViews of [
+      MAX_HISTORICAL_ENGAGEMENT_METRIC + 1,
+      -1,
+      12.5,
+      Number.MAX_SAFE_INTEGER + 1,
+    ]) {
+      await expect(
+        persistence.create({
+          ...baseCreate,
+          historicalEngagement: { views: invalidViews },
+        })
+      ).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
+    }
+  });
+
+  it('rejects stored BigInt rows exceeding MAX_SAFE_INTEGER with DATABASE_ERROR', async () => {
+    const row = fake.controls.insert({
+      title: 'Unsafe stored bigint',
+      historicalViews: BigInt(Number.MAX_SAFE_INTEGER) + 1n,
+    });
+    await expect(persistence.getById(row.id)).rejects.toMatchObject({
+      code: 'DATABASE_ERROR',
+    });
+
+    const res = await app.inject({ method: 'GET', url: `/api/analyses/${row.id}` });
+    expect(res.statusCode).toBe(503);
+    expect(res.json().error.code).toBe('SERVICE_UNAVAILABLE');
   });
 });
 
@@ -327,6 +436,43 @@ describe('POST /api/analyze — persists its result', () => {
       trendAlignment: analysis.trendAlignment,
     });
     expect(saved!.isPrototype).toBe(true);
+  });
+
+  it('persists and serializes BigInt historical engagement values (> INT4 max and 0) over HTTP', async () => {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/analyze',
+      payload: {
+        ...VALID_BODY,
+        title: 'Multi-billion BigInt round-trip',
+        historicalEngagement: {
+          views: MAX_HISTORICAL_ENGAGEMENT_METRIC,
+          likes: 5_000_000_000,
+          comments: 0,
+          shares: 42,
+        },
+      },
+    });
+    expect(res.statusCode).toBe(200);
+    const created = res.json().data;
+    expect(created.historicalEngagement).toEqual({
+      views: MAX_HISTORICAL_ENGAGEMENT_METRIC,
+      likes: 5_000_000_000,
+      comments: 0,
+      shares: 42,
+    });
+
+    const detail = await app.inject({
+      method: 'GET',
+      url: `/api/analyses/${created.id}`,
+    });
+    expect(detail.statusCode).toBe(200);
+    expect(detail.json().data.historicalEngagement).toEqual({
+      views: MAX_HISTORICAL_ENGAGEMENT_METRIC,
+      likes: 5_000_000_000,
+      comments: 0,
+      shares: 42,
+    });
   });
 
   it('returns 503 with a safe envelope when persistence fails', async () => {

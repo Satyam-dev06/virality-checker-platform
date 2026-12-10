@@ -48,12 +48,15 @@ export const PlatformSchema = Type.String({
   description: 'Target content platform.',
 });
 
+export const MAX_HISTORICAL_ENGAGEMENT_METRIC = 1_000_000_000_000;
+export const MAX_CREATOR_FOLLOWER_COUNT = 2_000_000_000;
+
 export const HistoricalEngagementSchema = Type.Object(
   {
-    views: Type.Optional(Type.Integer({ minimum: 0, maximum: 1_000_000_000_000 })),
-    likes: Type.Optional(Type.Integer({ minimum: 0, maximum: 1_000_000_000_000 })),
-    comments: Type.Optional(Type.Integer({ minimum: 0, maximum: 1_000_000_000_000 })),
-    shares: Type.Optional(Type.Integer({ minimum: 0, maximum: 1_000_000_000_000 })),
+    views: Type.Optional(Type.Integer({ minimum: 0, maximum: MAX_HISTORICAL_ENGAGEMENT_METRIC })),
+    likes: Type.Optional(Type.Integer({ minimum: 0, maximum: MAX_HISTORICAL_ENGAGEMENT_METRIC })),
+    comments: Type.Optional(Type.Integer({ minimum: 0, maximum: MAX_HISTORICAL_ENGAGEMENT_METRIC })),
+    shares: Type.Optional(Type.Integer({ minimum: 0, maximum: MAX_HISTORICAL_ENGAGEMENT_METRIC })),
   },
   { additionalProperties: false, description: 'Optional historical engagement data for the creator.' }
 );
@@ -82,7 +85,7 @@ export const AnalyzeBodySchema = Type.Object(
       )
     ),
     creatorFollowerCount: Type.Optional(
-      Type.Integer({ minimum: 0, maximum: 2_000_000_000, description: 'Optional follower count.' })
+      Type.Integer({ minimum: 0, maximum: MAX_CREATOR_FOLLOWER_COUNT, description: 'Optional follower count.' })
     ),
     historicalEngagement: Type.Optional(HistoricalEngagementSchema),
   },

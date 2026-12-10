@@ -61,10 +61,10 @@ erDiagram
         string target_audience
         string_arr hashtags
         int creator_follower_count
-        int historical_views
-        int historical_likes
-        int historical_comments
-        int historical_shares
+        bigint historical_views
+        bigint historical_likes
+        bigint historical_comments
+        bigint historical_shares
         float overall_score
         string potential_level
         jsonb factor_scores
@@ -242,6 +242,9 @@ erDiagram
 
 ### 3.3 `analyses` (Existing Table + Additive Phase 2 Extensions)
 - **Existing columns preserved verbatim** from `backend/prisma/schema.prisma`: `id`, `title`, `description`, `platform`, `category`, `target_audience`, `hashtags`, `creator_follower_count`, `historical_views`, `historical_likes`, `historical_comments`, `historical_shares`, `overall_score`, `potential_level`, `factor_scores`, `strengths`, `weaknesses`, `improvements`, `alternative_hooks`, `content_variations`, `platform_suggestions`, `is_prototype`, `historical_data_used`, `user_id`, `created_at`, `updated_at`.
+- **Historical engagement types & API contract:**
+  - `historicalViews` (`historical_views`), `historicalLikes` (`historical_likes`), `historicalComments` (`historical_comments`), and `historicalShares` (`historical_shares`) use **PostgreSQL `BIGINT`** / **Prisma `BigInt?`** (widened from `INTEGER` via `0002_widen_historical_engagement_bigint`).
+  - **Public API contract & bounds:** Accepted values for each field are limited to `0–1,000,000,000,000` (`1e12`), well within JavaScript's `Number.MAX_SAFE_INTEGER` (`9,007,199,254,740,991`). The public JSON API and frontend types continue to use JavaScript `number`s rather than exposing `bigint`, with safe `bigint <-> number` conversion enforced at the persistence boundary (`analysis-persistence.service.ts`).
 - **Planned additive changes:**
   - `user_id`: Add FK -> `users(id) ON DELETE CASCADE` once auth is deployed and existing prototype rows are assigned/migrated.
   - `scoring_method` (`VARCHAR(32)`, default `'heuristic'`): `'heuristic' | 'statistical' | 'ml_prediction'`.

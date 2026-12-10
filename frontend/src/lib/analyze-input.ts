@@ -113,19 +113,26 @@ export function validateAnalyzeForm(data: AnalysisFormValues): {
   };
 }
 
-function parseValidatedOptionalInt(raw: string, fieldLabel: string): number | undefined {
+function parseValidatedOptionalInt(
+  raw: string,
+  fieldLabel: string,
+  max: number
+): number | undefined {
   const trimmed = raw.trim();
   if (!trimmed) return undefined;
   const parsed = parseOptionalInt(trimmed);
   if (parsed === undefined) {
     throw new Error(`${fieldLabel} must be a non-negative whole number`);
   }
+  if (parsed > max) {
+    throw new Error(`${fieldLabel} exceeds the maximum allowed value`);
+  }
   return parsed;
 }
 
 /**
  * Build the optional `historicalEngagement` object from form fields.
- * Throws if any non-empty field is not a valid non-negative integer.
+ * Throws if any non-empty field is not a valid non-negative integer within bounds.
  */
 export function buildHistoricalEngagement(
   data: Pick<
@@ -133,10 +140,10 @@ export function buildHistoricalEngagement(
     'historicalViews' | 'historicalLikes' | 'historicalComments' | 'historicalShares'
   >
 ): HistoricalEngagementPayload | undefined {
-  const views = parseValidatedOptionalInt(data.historicalViews, 'Views');
-  const likes = parseValidatedOptionalInt(data.historicalLikes, 'Likes');
-  const comments = parseValidatedOptionalInt(data.historicalComments, 'Comments');
-  const shares = parseValidatedOptionalInt(data.historicalShares, 'Shares');
+  const views = parseValidatedOptionalInt(data.historicalViews, 'Views', MAX_ENGAGEMENT_METRIC);
+  const likes = parseValidatedOptionalInt(data.historicalLikes, 'Likes', MAX_ENGAGEMENT_METRIC);
+  const comments = parseValidatedOptionalInt(data.historicalComments, 'Comments', MAX_ENGAGEMENT_METRIC);
+  const shares = parseValidatedOptionalInt(data.historicalShares, 'Shares', MAX_ENGAGEMENT_METRIC);
   if (
     views === undefined &&
     likes === undefined &&
@@ -165,7 +172,8 @@ export function buildAnalyzePayload(data: AnalysisFormValues): AnalyzeRequestPay
 
   const creatorFollowerCount = parseValidatedOptionalInt(
     data.creatorFollowerCount,
-    'Follower count'
+    'Follower count',
+    MAX_FOLLOWER_COUNT
   );
   const historicalEngagement = buildHistoricalEngagement(data);
   const hashtags = data.hashtags.trim();

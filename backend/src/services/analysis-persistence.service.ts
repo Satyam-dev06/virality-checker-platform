@@ -23,6 +23,10 @@
 
 import type { Prisma } from '@prisma/client';
 import type { DbClient } from '../db/prisma';
+import {
+  MAX_CREATOR_FOLLOWER_COUNT,
+  MAX_HISTORICAL_ENGAGEMENT_METRIC,
+} from '../schemas/analysis.schema';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -168,10 +172,10 @@ type Row = {
   targetAudience: string;
   hashtags: string[];
   creatorFollowerCount: number | null;
-  historicalViews: number | null;
-  historicalLikes: number | null;
-  historicalComments: number | null;
-  historicalShares: number | null;
+  historicalViews: bigint | number | null;
+  historicalLikes: bigint | number | null;
+  historicalComments: bigint | number | null;
+  historicalShares: bigint | number | null;
   overallScore: number;
   potentialLevel: string;
   factorScores: unknown;
@@ -187,21 +191,69 @@ type Row = {
   updatedAt: Date;
 };
 
+const MAX_SAFE_INT_BIGINT = BigInt(Number.MAX_SAFE_INTEGER);
+
+const HISTORICAL_METRIC_FIELDS = [
+  ['views', 'historicalViews'],
+  ['likes', 'historicalLikes'],
+  ['comments', 'historicalComments'],
+  ['shares', 'historicalShares'],
+] as const;
+
+function fromStoredBigInt(
+  value: bigint | number | null | undefined,
+  fieldName: string
+): number | undefined {
+  if (value == null) return undefined;
+  if (typeof value === 'bigint') {
+    if (value < 0n || value > MAX_SAFE_INT_BIGINT) {
+      throw new PersistenceError(
+        'DATABASE_ERROR',
+        `Stored ${fieldName} value is outside safe integer range.`
+      );
+    }
+    return Number(value);
+  }
+  if (!Number.isSafeInteger(value) || value < 0) {
+    throw new PersistenceError(
+      'DATABASE_ERROR',
+      `Stored ${fieldName} value is outside safe integer range.`
+    );
+  }
+  return value;
+}
+
+function toSafeInt(
+  value: number | undefined,
+  max: number,
+  fieldName: string
+): number | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0 || value > max) {
+    throw new PersistenceError(
+      'INVALID_ARGUMENT',
+      `${fieldName} must be a safe integer between 0 and ${max}.`
+    );
+  }
+  return value === 0 ? 0 : value;
+}
+
+function toStoredBigInt(
+  value: number | undefined,
+  fieldName: string
+): bigint | undefined {
+  const safe = toSafeInt(value, MAX_HISTORICAL_ENGAGEMENT_METRIC, fieldName);
+  return safe === undefined ? undefined : BigInt(safe);
+}
+
 function toPersisted(row: Row): PersistedAnalysis {
-  const historical =
-    row.historicalViews != null ||
-    row.historicalLikes != null ||
-    row.historicalComments != null ||
-    row.historicalShares != null
-      ? {
-          ...(row.historicalViews != null && { views: row.historicalViews }),
-          ...(row.historicalLikes != null && { likes: row.historicalLikes }),
-          ...(row.historicalComments != null && {
-            comments: row.historicalComments,
-          }),
-          ...(row.historicalShares != null && { shares: row.historicalShares }),
-        }
-      : undefined;
+  const historical: NonNullable<PersistedAnalysis['historicalEngagement']> = {};
+  for (const [metricKey, rowKey] of HISTORICAL_METRIC_FIELDS) {
+    const parsed = fromStoredBigInt(row[rowKey], rowKey);
+    if (parsed !== undefined) {
+      historical[metricKey] = parsed;
+    }
+  }
 
   return {
     id: row.id,
@@ -214,7 +266,7 @@ function toPersisted(row: Row): PersistedAnalysis {
     ...(row.creatorFollowerCount != null && {
       creatorFollowerCount: row.creatorFollowerCount,
     }),
-    ...(historical && { historicalEngagement: historical }),
+    ...(Object.keys(historical).length > 0 && { historicalEngagement: historical }),
     overallScore: row.overallScore,
     potentialLevel: row.potentialLevel as 'low' | 'medium' | 'high',
     factorScores: row.factorScores as FactorScores,
@@ -326,6 +378,16 @@ export function createAnalysisPersistence(db: DbClient): AnalysisPersistence {
   return {
     async create(input: CreateAnalysisInput): Promise<PersistedAnalysis> {
       const he = input.historicalEngagement;
+      const creatorFollowerCount = toSafeInt(
+        input.creatorFollowerCount,
+        MAX_CREATOR_FOLLOWER_COUNT,
+        'creatorFollowerCount'
+      );
+      const historicalViews = toStoredBigInt(he?.views, 'historicalEngagement.views');
+      const historicalLikes = toStoredBigInt(he?.likes, 'historicalEngagement.likes');
+      const historicalComments = toStoredBigInt(he?.comments, 'historicalEngagement.comments');
+      const historicalShares = toStoredBigInt(he?.shares, 'historicalEngagement.shares');
+
       try {
         const row = await db.analysis.create({
           data: {
@@ -335,13 +397,13 @@ export function createAnalysisPersistence(db: DbClient): AnalysisPersistence {
             category: input.category,
             targetAudience: input.targetAudience,
             hashtags: input.hashtags,
-            ...(input.creatorFollowerCount !== undefined && {
-              creatorFollowerCount: input.creatorFollowerCount,
+            ...(creatorFollowerCount !== undefined && {
+              creatorFollowerCount,
             }),
-            ...(he?.views !== undefined && { historicalViews: he.views }),
-            ...(he?.likes !== undefined && { historicalLikes: he.likes }),
-            ...(he?.comments !== undefined && { historicalComments: he.comments }),
-            ...(he?.shares !== undefined && { historicalShares: he.shares }),
+            ...(historicalViews !== undefined && { historicalViews }),
+            ...(historicalLikes !== undefined && { historicalLikes }),
+            ...(historicalComments !== undefined && { historicalComments }),
+            ...(historicalShares !== undefined && { historicalShares }),
             overallScore: input.overallScore,
             potentialLevel: input.potentialLevel,
             factorScores: input.factorScores as unknown as Prisma.InputJsonObject,
