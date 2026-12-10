@@ -1,5 +1,12 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { analyzeContent, ApiError, checkApiHealth } from '@/lib/api';
+import {
+  buildAnalyzePayload,
+  buildHistoricalEngagement,
+  parseOptionalInt,
+  validateAnalyzeForm,
+  type AnalysisFormValues,
+} from '@/lib/analyze-input';
 import { generateContentIdeas, generateTrendTopics } from '@/lib/demo-data';
 import { validateAnalysisInput } from '@/lib/scoring';
 import { CONTENT_CATEGORIES } from '@/types';
@@ -151,6 +158,173 @@ describe('Stabilization regression tests', () => {
 
       vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('down')));
       expect(await checkApiHealth()).toBe(false);
+    });
+  });
+
+  describe('analyze form optional numeric parsing & serialization', () => {
+    const baseFormValues: AnalysisFormValues = {
+      title: '5 AI Tools That Save Hours',
+      description: 'A detailed breakdown of five practical AI workflows for creators.',
+      platform: 'linkedin',
+      category: 'Productivity',
+      targetAudience: 'Professionals',
+      hashtags: '#ai, #productivity',
+      creatorFollowerCount: '',
+      historicalViews: '',
+      historicalLikes: '',
+      historicalComments: '',
+      historicalShares: '',
+    };
+
+    it('parses normal non-negative integer inputs accurately', () => {
+      expect(parseOptionalInt('0')).toBe(0);
+      expect(parseOptionalInt('50000')).toBe(50000);
+      expect(parseOptionalInt('  42  ')).toBe(42);
+    });
+
+    it('preserves accepted scientific notation such as 1e3 instead of truncating', () => {
+      expect(parseOptionalInt('1e3')).toBe(1000);
+      expect(parseOptionalInt('2.5e3')).toBe(2500);
+      expect(parseOptionalInt('1E4')).toBe(10000);
+    });
+
+    it('rejects invalid decimal, negative, and non-numeric inputs', () => {
+      expect(parseOptionalInt('12.5')).toBeUndefined();
+      expect(parseOptionalInt('1.5e0')).toBeUndefined();
+      expect(parseOptionalInt('12abc')).toBeUndefined();
+      expect(parseOptionalInt('-10')).toBeUndefined();
+      expect(parseOptionalInt('Infinity')).toBeUndefined();
+
+      const invalidFollower = validateAnalyzeForm({
+        ...baseFormValues,
+        creatorFollowerCount: '12.5',
+      });
+      expect(invalidFollower.valid).toBe(false);
+      expect(invalidFollower.errors.creatorFollowerCount).toBeDefined();
+
+      const invalidViews = validateAnalyzeForm({
+        ...baseFormValues,
+        historicalViews: '99.9',
+      });
+      expect(invalidViews.valid).toBe(false);
+      expect(invalidViews.errors.historicalViews).toBeDefined();
+
+      expect(() =>
+        buildAnalyzePayload({ ...baseFormValues, creatorFollowerCount: '12.5' })
+      ).toThrow();
+      expect(() =>
+        buildHistoricalEngagement({
+          historicalViews: '12.5',
+          historicalLikes: '',
+          historicalComments: '',
+          historicalShares: '',
+        })
+      ).toThrow();
+    });
+
+    it('returns undefined and omits empty optional inputs when serializing', () => {
+      expect(parseOptionalInt('')).toBeUndefined();
+      expect(parseOptionalInt('   ')).toBeUndefined();
+
+      expect(
+        buildHistoricalEngagement({
+          historicalViews: '',
+          historicalLikes: '  ',
+          historicalComments: '',
+          historicalShares: '',
+        })
+      ).toBeUndefined();
+
+      const payload = buildAnalyzePayload({
+        ...baseFormValues,
+        hashtags: '   ',
+        creatorFollowerCount: '',
+        historicalViews: '',
+        historicalLikes: '',
+        historicalComments: '',
+        historicalShares: '',
+      });
+      expect(payload).toEqual({
+        title: '5 AI Tools That Save Hours',
+        description: 'A detailed breakdown of five practical AI workflows for creators.',
+        platform: 'linkedin',
+        category: 'Productivity',
+        targetAudience: 'Professionals',
+      });
+      expect('creatorFollowerCount' in payload).toBe(false);
+      expect('historicalEngagement' in payload).toBe(false);
+    });
+
+    it('serializes follower count and historical engagement metrics accurately', async () => {
+      const payload = buildAnalyzePayload({
+        ...baseFormValues,
+        creatorFollowerCount: '1e3',
+        historicalViews: '1e3',
+        historicalLikes: '250',
+        historicalComments: '0',
+        historicalShares: '  ',
+      });
+
+      expect(payload.creatorFollowerCount).toBe(1000);
+      expect(payload.historicalEngagement).toEqual({
+        views: 1000,
+        likes: 250,
+        comments: 0,
+      });
+
+      const fetchMock = vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          success: true,
+          data: {
+            id: '22222222-2222-2222-2222-222222222222',
+            title: payload.title,
+            description: payload.description,
+            platform: payload.platform,
+            category: payload.category,
+            targetAudience: payload.targetAudience,
+            hashtags: ['#ai', '#productivity'],
+            creatorFollowerCount: 1000,
+            createdAt: '2026-12-10T00:00:00.000Z',
+            viralityScore: 70,
+            potentialLevel: 'high',
+            hookStrength: 70,
+            audienceRelevance: 70,
+            novelty: 70,
+            shareability: 70,
+            emotionalAppeal: 70,
+            trendAlignment: 70,
+            strengths: ['Good'],
+            weaknesses: [],
+            improvements: [],
+            alternativeHooks: [],
+            contentVariations: [],
+            platformSuggestions: [],
+            historicalDataUsed: true,
+            historicalEngagement: { views: 1000, likes: 250, comments: 0 },
+            isPrototype: true,
+          },
+        }),
+      });
+      vi.stubGlobal('fetch', fetchMock);
+
+      const response = await analyzeContent(payload);
+      const init = fetchMock.mock.calls[0]?.[1] as RequestInit | undefined;
+      expect(typeof init?.body).toBe('string');
+      const sentBody = JSON.parse(init?.body as string);
+      expect(sentBody.creatorFollowerCount).toBe(1000);
+      expect(sentBody.historicalEngagement).toEqual({
+        views: 1000,
+        likes: 250,
+        comments: 0,
+      });
+      expect(response.creatorFollowerCount).toBe(1000);
+      expect(response.historicalEngagement).toEqual({
+        views: 1000,
+        likes: 250,
+        comments: 0,
+      });
     });
   });
 });

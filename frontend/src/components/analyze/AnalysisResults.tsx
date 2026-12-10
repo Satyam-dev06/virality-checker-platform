@@ -42,35 +42,41 @@ export default function AnalysisResults({
 
   if (!result) return null;
 
+  const regenerateButton = onRegenerate ? (
+    <button
+      type="button"
+      onClick={onRegenerate}
+      disabled={isRegenerating}
+      className="btn-secondary flex items-center justify-center gap-2 text-sm py-2 px-4 flex-shrink-0 disabled:opacity-50"
+    >
+      <RefreshCw size={16} className={cn(isRegenerating && 'animate-spin')} />
+      {isRegenerating ? 'Re-running…' : 'Re-run Analysis'}
+    </button>
+  ) : null;
+
   return (
     <div className="space-y-6">
       {/* Prototype Notice & Actions */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-4 rounded-xl bg-yellow-500/5 border border-yellow-500/20">
-        <div className="flex items-start gap-3">
-          <AlertTriangle size={20} className="text-yellow-400 flex-shrink-0 mt-0.5" />
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <p className="text-sm text-yellow-400 font-medium">Prototype Estimate</p>
-              {result.isPrototype && <PrototypeBadge />}
+      {result.isPrototype ? (
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-4 rounded-xl bg-yellow-500/5 border border-yellow-500/20">
+          <div className="flex items-start gap-3">
+            <AlertTriangle size={20} className="text-yellow-400 flex-shrink-0 mt-0.5" />
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="text-sm text-yellow-400 font-medium">Prototype Estimate</p>
+                <PrototypeBadge />
+              </div>
+              <p className="text-sm text-gray-400 mt-1 leading-relaxed">
+                This analysis uses heuristic demo scoring. A trained ML model is not yet available.
+                Scores are illustrative estimates, not validated predictions.
+              </p>
             </div>
-            <p className="text-sm text-gray-400 mt-1 leading-relaxed">
-              This analysis uses heuristic demo scoring. A trained ML model is not yet available.
-              Scores are illustrative estimates, not validated predictions.
-            </p>
           </div>
+          {regenerateButton}
         </div>
-        {onRegenerate && (
-          <button
-            type="button"
-            onClick={onRegenerate}
-            disabled={isRegenerating}
-            className="btn-secondary flex items-center justify-center gap-2 text-sm py-2 px-4 flex-shrink-0 disabled:opacity-50"
-          >
-            <RefreshCw size={16} className={cn(isRegenerating && 'animate-spin')} />
-            {isRegenerating ? 'Re-running…' : 'Re-run Analysis'}
-          </button>
-        )}
-      </div>
+      ) : regenerateButton ? (
+        <div className="flex justify-end">{regenerateButton}</div>
+      ) : null}
 
       {/* Main Score Section */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

@@ -2,42 +2,18 @@
 
 import { useState } from 'react';
 import { PLATFORMS, CONTENT_CATEGORIES, TARGET_AUDIENCES, ContentPlatform } from '@/types';
-import { validateAnalysisInput } from '@/lib/scoring';
+import {
+  type AnalysisFormValues,
+  validateAnalyzeForm,
+} from '@/lib/analyze-input';
 import { cn } from '@/lib/utils';
 import { ChevronDown, ChevronUp, Sparkles } from 'lucide-react';
 
-export interface AnalysisFormValues {
-  title: string;
-  description: string;
-  platform: 'instagram-reels' | 'youtube-shorts' | 'linkedin' | 'x';
-  category: string;
-  targetAudience: string;
-  hashtags: string;
-  creatorFollowerCount: string;
-  historicalViews: string;
-  historicalLikes: string;
-  historicalComments: string;
-  historicalShares: string;
-}
+export type { AnalysisFormValues };
 
 interface AnalysisFormProps {
   onSubmit: (data: AnalysisFormValues) => void;
   isSubmitting?: boolean;
-}
-
-const MAX_ENGAGEMENT_METRIC = 1_000_000_000_000;
-
-function validateOptionalMetric(raw: string, label: string): string | null {
-  const trimmed = raw.trim();
-  if (!trimmed) return null;
-  const num = Number(trimmed);
-  if (!Number.isInteger(num) || num < 0) {
-    return `${label} must be a non-negative whole number`;
-  }
-  if (num > MAX_ENGAGEMENT_METRIC) {
-    return `${label} exceeds the maximum allowed value`;
-  }
-  return null;
 }
 
 export default function AnalysisForm({ onSubmit, isSubmitting = false }: AnalysisFormProps) {
@@ -59,35 +35,9 @@ export default function AnalysisForm({ onSubmit, isSubmitting = false }: Analysi
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   const validate = () => {
-    const baseValidation = validateAnalysisInput({
-      title: formData.title,
-      description: formData.description,
-      platform: formData.platform,
-      category: formData.category,
-      targetAudience: formData.targetAudience,
-    });
-    const newErrors: Record<string, string> = { ...baseValidation.errors };
-
-    if (formData.creatorFollowerCount.trim()) {
-      const followers = Number(formData.creatorFollowerCount.trim());
-      if (!Number.isInteger(followers) || followers < 0 || followers > 2_000_000_000) {
-        newErrors.creatorFollowerCount = 'Follower count must be a non-negative integer (up to 2,000,000,000)';
-      }
-    }
-
-    const metricFields: Array<[keyof AnalysisFormValues, string]> = [
-      ['historicalViews', 'Views'],
-      ['historicalLikes', 'Likes'],
-      ['historicalComments', 'Comments'],
-      ['historicalShares', 'Shares'],
-    ];
-    for (const [key, label] of metricFields) {
-      const err = validateOptionalMetric(formData[key], label);
-      if (err) newErrors[key] = err;
-    }
-
+    const { valid, errors: newErrors } = validateAnalyzeForm(formData);
     setErrors(newErrors);
-    return Object.keys(newErrors).length === 0;
+    return valid;
   };
 
   const handleSubmit = (e: React.FormEvent) => {

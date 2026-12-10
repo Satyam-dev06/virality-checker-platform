@@ -19,9 +19,16 @@ All notable milestones and SDLC checkpoints for **Virality Checker Platform** wi
   - Serialized stored `historicalEngagement` in `AnalysisResultSchema`, `persistedToApiAnalysis()`, `AnalysisService`, and `frontend/src/types/index.ts`.
   - Removed unused `descriptionOnly()` helper in `frontend/src/lib/scoring.ts`.
   - Updated `SettingsPage` (`checkApiHealth()` diagnostic indicator and accurate DB/ML status) and `frontend/README.md`.
+- **Code Review Follow-up Fixes (`feature/phase-3-stabilization`):**
+  - Extracted `parseOptionalInt()`, `validateAnalyzeForm()`, `buildHistoricalEngagement()`, and `buildAnalyzePayload()` into `frontend/src/lib/analyze-input.ts` and updated `frontend/src/app/analyze/page.tsx` and `AnalysisForm.tsx` to share `Number()` + `Number.isSafeInteger()` validation/parsing, preserving accepted scientific notation (e.g., `1e3` -> `1000`) and rejecting invalid decimals/negatives/non-numeric strings.
+  - Updated `frontend/src/components/analyze/AnalysisResults.tsx` to render the Prototype Estimate notice conditionally only when `result.isPrototype` is `true`, while keeping the "Re-run Analysis" button available whenever `onRegenerate` is provided.
+  - Added regression tests in `frontend/src/lib/stabilization.test.ts` covering normal integers, scientific notation (`1e3`), invalid decimal/negative/non-numeric inputs, empty optional inputs, and `creatorFollowerCount` + `historicalEngagement` serialization.
 - **Tests & Known Issues:**
-  - Added `historicalEngagement` round-trip assertions in `backend/tests/api.test.ts` and `backend/tests/persistence.test.ts`, plus `frontend/src/lib/stabilization.test.ts`.
-  - Backend `typecheck`, `build`, and `53/53` single-fork Vitest tests pass (mocked `FakeDb`/`disablePersistence`); frontend `tsc --noEmit` passes. Frontend `vitest`, `next lint`, and `next build` stalled on OneDrive `ReparsePoint` hydration (`frontend/node_modules`).
+  - Added `historicalEngagement` round-trip assertions in `backend/tests/api.test.ts` and `backend/tests/persistence.test.ts`, plus `frontend/src/lib/stabilization.test.ts` (including numeric parsing, scientific notation, invalid input rejection, and payload serialization regression cases).
+  - Verified in clean non-OneDrive testing clone (`C:\dev\virality-checker-platform`):
+    - **Frontend:** Vitest `46/46` passed (`scoring.test.ts`: 34, `stabilization.test.ts`: 12); `next lint` passed with no ESLint warnings or errors; `next build` succeeded (`10/10` static pages generated).
+    - **Backend:** Prisma Client `6.19.3` generated; `tsc --noEmit` typecheck passed; `tsc -p tsconfig.build.json` production build passed; single-fork Vitest passed `53/53` (`persistence.test.ts`: 31, `api.test.ts`: 22) using mocked `FakeDb` / `disablePersistence`.
+  - **Limitations:** Live PostgreSQL integration tests remain **unverified** (backend suite uses mocked persistence); OneDrive `ReparsePoint` hydration still stalls `frontend` `vitest`/`next lint`/`next build` inside the OneDrive path; `frontend/package-lock.json` was adjusted in the testing clone for npm 11 optional `@emnapi` entries (excluded from the Phase 3 implementation commit).
 - **Deferred:** `@virality/shared` extraction, Prisma baseline migration (with pre-migration DB backup), Auth/ownership, Dashboard/Ideas/Trends/Startup backend modules, Redis, ML service.
 
 ## [0.2.0-phase2] — 2026-12-09

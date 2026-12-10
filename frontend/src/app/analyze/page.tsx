@@ -5,38 +5,10 @@ import Header from '@/components/layout/Header';
 import AnalysisForm, { type AnalysisFormValues } from '@/components/analyze/AnalysisForm';
 import AnalysisResults from '@/components/analyze/AnalysisResults';
 import { analyzeContent, ApiError, getApiBaseUrl } from '@/lib/api';
-import { validateAnalysisInput } from '@/lib/scoring';
-import { AnalysisResult, ContentPlatform } from '@/types';
+import { buildAnalyzePayload, validateAnalyzeForm } from '@/lib/analyze-input';
+import { AnalysisResult } from '@/types';
 import { Sparkles, ArrowLeft, AlertTriangle, WifiOff } from 'lucide-react';
 import Link from 'next/link';
-
-function parseOptionalInt(raw: string): number | undefined {
-  const trimmed = raw.trim();
-  if (!trimmed) return undefined;
-  const num = Number.parseInt(trimmed, 10);
-  return Number.isNaN(num) ? undefined : num;
-}
-
-function buildHistoricalEngagement(data: AnalysisFormValues) {
-  const views = parseOptionalInt(data.historicalViews);
-  const likes = parseOptionalInt(data.historicalLikes);
-  const comments = parseOptionalInt(data.historicalComments);
-  const shares = parseOptionalInt(data.historicalShares);
-  if (
-    views === undefined &&
-    likes === undefined &&
-    comments === undefined &&
-    shares === undefined
-  ) {
-    return undefined;
-  }
-  return {
-    ...(views !== undefined && { views }),
-    ...(likes !== undefined && { likes }),
-    ...(comments !== undefined && { comments }),
-    ...(shares !== undefined && { shares }),
-  };
-}
 
 export default function AnalyzePage() {
   const [result, setResult] = useState<AnalysisResult | null>(null);
@@ -55,13 +27,7 @@ export default function AnalyzePage() {
     setIsApiUnavailable(false);
 
     // Client-side pre-validation (fast feedback before a network round trip)
-    const validation = validateAnalysisInput({
-      title: data.title,
-      description: data.description,
-      platform: data.platform as ContentPlatform,
-      category: data.category,
-      targetAudience: data.targetAudience,
-    });
+    const validation = validateAnalyzeForm(data);
 
     if (!validation.valid) {
       setError(Object.values(validation.errors)[0]);
@@ -69,19 +35,8 @@ export default function AnalyzePage() {
       return;
     }
 
-    const historicalEngagement = buildHistoricalEngagement(data);
-
     try {
-      const analysisResult = await analyzeContent({
-        title: data.title.trim(),
-        description: data.description.trim(),
-        platform: data.platform as ContentPlatform,
-        category: data.category,
-        targetAudience: data.targetAudience,
-        hashtags: data.hashtags.trim() || undefined,
-        creatorFollowerCount: parseOptionalInt(data.creatorFollowerCount),
-        ...(historicalEngagement && { historicalEngagement }),
-      });
+      const analysisResult = await analyzeContent(buildAnalyzePayload(data));
       setResult(analysisResult);
     } catch (err) {
       if (err instanceof ApiError) {
