@@ -173,6 +173,7 @@ export const AnalysisResultSchema = Type.Object({
   platformSuggestions: Type.Array(Type.String()),
 
   historicalDataUsed: Type.Boolean(),
+  historicalEngagement: Type.Optional(HistoricalEngagementSchema),
   isPrototype: Type.Boolean(),
 });
 

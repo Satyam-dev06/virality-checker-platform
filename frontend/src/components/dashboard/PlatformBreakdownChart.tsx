@@ -25,7 +25,7 @@ const platformColors: Record<ContentPlatform, string> = {
   'instagram-reels': '#ec4899',
   'youtube-shorts': '#ef4444',
   linkedin: '#3b82f6',
-  x: '#1f2937',
+  x: '#94a3b8',
 };
 
 export default function PlatformBreakdownChart({ data }: PlatformBreakdownChartProps) {

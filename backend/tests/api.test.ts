@@ -126,6 +126,12 @@ describe('POST /api/analyze — valid request', () => {
     const payload = res.json();
     expect(payload.data.hashtags).toEqual(['#ai', '#tools']);
     expect(payload.data.historicalDataUsed).toBe(true);
+    expect(payload.data.historicalEngagement).toEqual({
+      views: 10000,
+      likes: 2000,
+      comments: 300,
+      shares: 500,
+    });
   });
 
   it('works with only the required fields', async () => {
@@ -143,6 +149,7 @@ describe('POST /api/analyze — valid request', () => {
     expect(res.statusCode).toBe(200);
     const payload = res.json();
     expect(payload.data.historicalDataUsed).toBe(false);
+    expect(payload.data.historicalEngagement).toBeUndefined();
     expect(payload.data.hashtags).toEqual([]);
   });
 });

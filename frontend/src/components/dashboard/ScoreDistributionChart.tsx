@@ -1,8 +1,5 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
-import { cn } from '@/lib/utils';
-
 interface ScoreDistributionChartProps {
   highCount: number;
   mediumCount: number;
@@ -16,12 +13,9 @@ export default function ScoreDistributionChart({
   lowCount,
   total,
 }: ScoreDistributionChartProps) {
-  const svgRef = useRef<SVGSVGElement>(null);
-  const barRef = useRef<HTMLDivElement>(null);
-  const animated = useRef(false);
-
   const highPct = total > 0 ? (highCount / total) * 100 : 0;
   const mediumPct = total > 0 ? (mediumCount / total) * 100 : 0;
+  const lowPct = total > 0 ? (lowCount / total) * 100 : 0;
 
   return (
     <div className="card">
@@ -33,7 +27,7 @@ export default function ScoreDistributionChart({
           <div className="flex-1 h-8 bg-navy-700 rounded-lg overflow-hidden flex">
             <div
               className="h-full bg-gradient-to-r from-green-500 to-emerald-500 transition-all duration-1000 ease-out"
-              style={{ width: animated ? `${highPct}%` : '0%' }}
+              style={{ width: `${highPct}%` }}
             />
           </div>
           <span className="text-sm font-semibold text-green-400 w-16 text-right">
@@ -46,7 +40,7 @@ export default function ScoreDistributionChart({
           <div className="flex-1 h-8 bg-navy-700 rounded-lg overflow-hidden flex">
             <div
               className="h-full bg-gradient-to-r from-yellow-500 to-amber-500 transition-all duration-1000 ease-out"
-              style={{ width: animated ? `${mediumPct}%` : '0%' }}
+              style={{ width: `${mediumPct}%` }}
             />
           </div>
           <span className="text-sm font-semibold text-yellow-400 w-16 text-right">
@@ -59,7 +53,7 @@ export default function ScoreDistributionChart({
           <div className="flex-1 h-8 bg-navy-700 rounded-lg overflow-hidden flex">
             <div
               className="h-full bg-gradient-to-r from-red-500 to-orange-500 transition-all duration-1000 ease-out"
-              style={{ width: animated ? `${(lowCount / total) * 100 || 0}%` : '0%' }}
+              style={{ width: `${lowPct}%` }}
             />
           </div>
           <span className="text-sm font-semibold text-red-400 w-16 text-right">

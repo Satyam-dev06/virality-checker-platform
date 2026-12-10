@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Header from '@/components/layout/Header';
-import AnalysisForm from '@/components/analyze/AnalysisForm';
+import AnalysisForm, { type AnalysisFormValues } from '@/components/analyze/AnalysisForm';
 import AnalysisResults from '@/components/analyze/AnalysisResults';
 import { analyzeContent, ApiError, getApiBaseUrl } from '@/lib/api';
 import { validateAnalysisInput } from '@/lib/scoring';
@@ -10,14 +10,32 @@ import { AnalysisResult, ContentPlatform } from '@/types';
 import { Sparkles, ArrowLeft, AlertTriangle, WifiOff } from 'lucide-react';
 import Link from 'next/link';
 
-interface SubmittedFormData {
-  title: string;
-  description: string;
-  platform: 'instagram-reels' | 'youtube-shorts' | 'linkedin' | 'x';
-  category: string;
-  targetAudience: string;
-  hashtags: string;
-  creatorFollowerCount: string;
+function parseOptionalInt(raw: string): number | undefined {
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  const num = Number.parseInt(trimmed, 10);
+  return Number.isNaN(num) ? undefined : num;
+}
+
+function buildHistoricalEngagement(data: AnalysisFormValues) {
+  const views = parseOptionalInt(data.historicalViews);
+  const likes = parseOptionalInt(data.historicalLikes);
+  const comments = parseOptionalInt(data.historicalComments);
+  const shares = parseOptionalInt(data.historicalShares);
+  if (
+    views === undefined &&
+    likes === undefined &&
+    comments === undefined &&
+    shares === undefined
+  ) {
+    return undefined;
+  }
+  return {
+    ...(views !== undefined && { views }),
+    ...(likes !== undefined && { likes }),
+    ...(comments !== undefined && { comments }),
+    ...(shares !== undefined && { shares }),
+  };
 }
 
 export default function AnalyzePage() {
@@ -31,7 +49,7 @@ export default function AnalyzePage() {
    * Failures are always surfaced to the user — there is no silent fallback
    * to demo data.
    */
-  const submitToApi = async (data: SubmittedFormData): Promise<void> => {
+  const submitToApi = async (data: AnalysisFormValues): Promise<void> => {
     setIsSubmitting(true);
     setError(null);
     setIsApiUnavailable(false);
@@ -51,6 +69,8 @@ export default function AnalyzePage() {
       return;
     }
 
+    const historicalEngagement = buildHistoricalEngagement(data);
+
     try {
       const analysisResult = await analyzeContent({
         title: data.title.trim(),
@@ -59,9 +79,8 @@ export default function AnalyzePage() {
         category: data.category,
         targetAudience: data.targetAudience,
         hashtags: data.hashtags.trim() || undefined,
-        creatorFollowerCount: data.creatorFollowerCount
-          ? Number.parseInt(data.creatorFollowerCount, 10)
-          : undefined,
+        creatorFollowerCount: parseOptionalInt(data.creatorFollowerCount),
+        ...(historicalEngagement && { historicalEngagement }),
       });
       setResult(analysisResult);
     } catch (err) {
@@ -87,6 +106,22 @@ export default function AnalyzePage() {
       hashtags: Array.isArray(result.hashtags) ? result.hashtags.join(', ') : result.hashtags,
       creatorFollowerCount:
         result.creatorFollowerCount !== undefined ? String(result.creatorFollowerCount) : '',
+      historicalViews:
+        result.historicalEngagement?.views !== undefined
+          ? String(result.historicalEngagement.views)
+          : '',
+      historicalLikes:
+        result.historicalEngagement?.likes !== undefined
+          ? String(result.historicalEngagement.likes)
+          : '',
+      historicalComments:
+        result.historicalEngagement?.comments !== undefined
+          ? String(result.historicalEngagement.comments)
+          : '',
+      historicalShares:
+        result.historicalEngagement?.shares !== undefined
+          ? String(result.historicalEngagement.shares)
+          : '',
     });
   };
 
@@ -144,7 +179,11 @@ export default function AnalyzePage() {
         </div>
       ) : (
         /* Results Section */
-        <AnalysisResults result={result} onRegenerate={handleRegenerate} />
+        <AnalysisResults
+          result={result}
+          onRegenerate={handleRegenerate}
+          isRegenerating={isSubmitting}
+        />
       )}
 
       {/* Empty state when no results */}

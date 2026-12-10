@@ -16,17 +16,17 @@ This is a **prototype demo**. All scores shown are heuristic estimates, NOT pred
 - Recharts for visualizations
 - Lucide icons
 
-### Backend (Planned)
+### Backend (Implemented for Content Analyzer & History)
 - Node.js + TypeScript
-- Fastify for REST APIs
+- Fastify 5 for REST APIs (`/api/health`, `/api/analyze`, `/api/analyses`)
 
 ### ML Service (Planned)
 - Python + FastAPI
 - XGBoost, scikit-learn, Sentence Transformers
 
-### Database (Planned)
-- PostgreSQL + Prisma ORM
-- Redis for caching
+### Database (Implemented for Analyses; Migrations & Auth Planned)
+- PostgreSQL + Prisma ORM (`analyses` table)
+- Redis for caching (Planned)
 
 ## Getting Started
 
@@ -98,9 +98,8 @@ npm start
 - Problem clarity, differentiation, social sharing potential scores
 
 ### Analysis History
-- Search and filter past analyses
-- Delete functionality
-- Demo data pre-populated
+- Search and filter past analyses stored in PostgreSQL
+- View detailed breakdowns and delete saved records
 
 ## Architecture
 
@@ -144,10 +143,13 @@ Copy `.env.example` to `.env.local`:
 cp .env.example .env.local
 ```
 
-Required variables:
-- `DATABASE_URL` — PostgreSQL connection string
-- `REDIS_URL` — Redis connection string
-- `ML_SERVICE_URL` — FastAPI ML service endpoint
+Frontend (`frontend/.env.local`):
+- `NEXT_PUBLIC_API_URL` — Fastify backend base URL (defaults to `http://localhost:4000`)
+
+Backend (`backend/.env`) & Future Services:
+- `DATABASE_URL` — PostgreSQL connection string (used by `backend/`)
+- `REDIS_URL` — Redis connection string (Planned)
+- `ML_SERVICE_URL` — FastAPI ML service endpoint (Planned)
 
 ## ML Pipeline Stages
 

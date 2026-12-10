@@ -100,85 +100,21 @@ export async function analyzeContent(
   payload: AnalyzeRequestPayload,
   options: { timeoutMs?: number } = {}
 ): Promise<AnalysisResult> {
-  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
-  const url = `${getApiBaseUrl()}/api/analyze`;
-
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-
-  let response: Response;
-  try {
-    response = await fetch(url, {
+  const body = await requestEnvelope<ApiSuccessEnvelope | ApiErrorEnvelope>(
+    '/api/analyze',
+    {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
-      signal: controller.signal,
-      cache: 'no-store',
-    });
-  } catch (err) {
-    if (controller.signal.aborted) {
-      throw new ApiError(
-        'timeout',
-        `The analysis service did not respond within ${Math.round(timeoutMs / 1000)} seconds. Please try again.`,
-        { cause: err }
-      );
-    }
-    throw new ApiError(
-      'unavailable',
-      `Could not reach the analysis service at ${getApiBaseUrl()}. Please make sure the backend server is running and try again.`,
-      { cause: err }
-    );
-  } finally {
-    clearTimeout(timer);
-  }
+    },
+    options
+  );
 
-  // Parse the response body defensively.
-  let payload_: ApiSuccessEnvelope | ApiErrorEnvelope;
-  try {
-    payload_ = (await response.json()) as ApiSuccessEnvelope | ApiErrorEnvelope;
-  } catch (err) {
-    if (response.ok) {
-      throw new ApiError('bad-response', 'The analysis service returned an unreadable response.', {
-        status: response.status,
-        cause: err,
-      });
-    }
-    // Non-OK without JSON body: fall through to generic handling below.
-    payload_ = { success: false };
-  }
-
-  if (!response.ok || payload_.success !== true) {
-    const errorBody = (payload_ as ApiErrorEnvelope).error;
-    const fieldErrors =
-      errorBody?.details && errorBody.details.length > 0
-        ? extractFieldErrors(errorBody.details)
-        : undefined;
-
-    if (response.status === 400 && fieldErrors) {
-      const summary = Object.entries(fieldErrors)
-        .map(([field, message]) => `${field}: ${message}`)
-        .join('; ');
-      throw new ApiError('validation', `Please fix the following: ${summary}`, {
-        status: response.status,
-        fieldErrors,
-      });
-    }
-
-    const message =
-      errorBody?.message ??
-      `The analysis service returned an error (HTTP ${response.status}). Please try again.`;
-    throw new ApiError(response.status >= 500 ? 'server' : 'validation', message, {
-      status: response.status,
-      fieldErrors,
-    });
-  }
-
-  const analysis = payload_.data;
+  const analysis = (body as ApiSuccessEnvelope).data;
   if (!analysis || typeof analysis.viralityScore !== 'number' || !Array.isArray(analysis.strengths)) {
     throw new ApiError(
       'bad-response',
-      'The analysis service returned an unexpected response format.',
-      { status: response.status }
+      'The analysis service returned an unexpected response format.'
     );
   }
 
@@ -277,6 +213,17 @@ async function requestEnvelope<T extends { success: boolean }>(
       errorBody?.details && errorBody.details.length > 0
         ? extractFieldErrors(errorBody.details)
         : undefined;
+
+    if (response.status === 400 && fieldErrors) {
+      const summary = Object.entries(fieldErrors)
+        .map(([field, message]) => `${field}: ${message}`)
+        .join('; ');
+      throw new ApiError('validation', `Please fix the following: ${summary}`, {
+        status: response.status,
+        fieldErrors,
+      });
+    }
+
     const message =
       errorBody?.message ??
       `The analysis service returned an error (HTTP ${response.status}). Please try again.`;

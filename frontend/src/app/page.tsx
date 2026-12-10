@@ -228,6 +228,23 @@ export default function DashboardPage() {
         </Link>
       </Header>
 
+      {/* Prototype / Demo Data Notice */}
+      <div className="p-4 rounded-xl bg-yellow-500/5 border border-yellow-500/20">
+        <div className="flex items-start gap-3">
+          <AlertTriangle size={18} className="text-yellow-400 mt-0.5 flex-shrink-0" />
+          <div>
+            <p className="text-sm text-yellow-400 font-medium">Demo Dashboard Preview</p>
+            <p className="text-sm text-gray-400 mt-1 leading-relaxed">
+              The summary charts and sample items below use static demo data for preview. Visit{' '}
+              <Link href="/history" className="text-accent-purple hover:underline">
+                Analysis History
+              </Link>{' '}
+              to view your persisted analyses.
+            </p>
+          </div>
+        </div>
+      </div>
+
       {/* Stats Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard
@@ -276,13 +293,13 @@ export default function DashboardPage() {
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-lg font-semibold text-white flex items-center gap-2">
               <History size={20} className="text-accent-purple" />
-              Recent Analyses
+              Sample Analyses (Demo)
             </h3>
             <Link
               href="/history"
               className="text-sm text-accent-purple hover:text-accent-purple/80 flex items-center gap-1 transition-colors"
             >
-              View all
+              View persisted history
               <ArrowRight size={14} />
             </Link>
           </div>
@@ -290,7 +307,7 @@ export default function DashboardPage() {
             {analyses.slice(0, 3).map((analysis) => (
               <div
                 key={analysis.id}
-                className="flex items-center gap-3 p-3 rounded-xl bg-navy-800 border border-navy-700 hover:border-accent-purple/30 transition-all cursor-pointer"
+                className="flex items-center gap-3 p-3 rounded-xl bg-navy-800 border border-navy-700"
               >
                 <div className="flex-1 min-w-0">
                   <p className="text-sm text-white font-medium truncate">

@@ -311,8 +311,8 @@ export default function StartupPage() {
                     <div className="w-full h-1.5 bg-navy-700 rounded-full mt-2 overflow-hidden">
                       <div
                         className={cn(
-                          'h-full rounded-full transition-all',
-                          getScoreGradient(s.score).replace('from-', 'bg-').replace('to-', '')
+                          'h-full rounded-full transition-all bg-gradient-to-r',
+                          getScoreGradient(s.score)
                         )}
                         style={{ width: `${s.score}%` }}
                       />

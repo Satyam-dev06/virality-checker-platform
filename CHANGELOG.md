@@ -2,6 +2,28 @@
 
 All notable milestones and SDLC checkpoints for **Virality Checker Platform** will be documented in this file.
 
+## [0.3.0-phase3-step1] — 2026-12-10
+
+### Phase 3 Stabilization Step 1: Existing Application Fixes (`feature/phase-3-stabilization`)
+- **Fixed Frontend Bugs (`BUG-01`–`BUG-08`):**
+  - `ScoreDistributionChart.tsx`: Removed dead refs/effect and fixed `useRef` truthiness bug on progress bar widths.
+  - `ScoreRing.tsx`: Replaced Tailwind class fragments in SVG `<stop stopColor>` with valid hex colors, used `useId()` gradient IDs, resolved text color conflict, and fixed animation `useEffect` refs/cleanup.
+  - `ScoreBar.tsx` & `startup/page.tsx`: Fixed invalid dynamic gradient class replacement (`bg-gradient-to-r` + Tailwind gradient classes).
+  - `trends/page.tsx` & `demo-data.ts`: Moved `loadTrends()` out of `useState` into `useEffect`, removed unused helpers, and aligned `'Education'` → `'Educational'`.
+  - `AnalysisResults.tsx`: Rendered `PrototypeBadge`, wired `onRegenerate` to a "Re-run Analysis" button, and displayed provided `historicalEngagement` metrics.
+  - `AnalysisForm.tsx` & `analyze/page.tsx`: Aligned validation bounds with backend (`title` 4–200, `description` 15–5000) and added optional collapsible `historicalEngagement` inputs (`views`, `likes`, `comments`, `shares`).
+  - `page.tsx` (Dashboard) & `PlatformBreakdownChart.tsx`: Removed misleading `cursor-pointer` on static demo items, added a clear Demo Dashboard Preview banner linking to `/history`, and improved `'x'` bar contrast (`#94a3b8`).
+  - `demo-data.ts` & `ideas/page.tsx`: Fixed broken single-quoted CTA template placeholders and removed unused imports.
+- **API & Backend Cleanup:**
+  - Refactored `analyzeContent()` in `frontend/src/lib/api.ts` to reuse `requestEnvelope()`.
+  - Serialized stored `historicalEngagement` in `AnalysisResultSchema`, `persistedToApiAnalysis()`, `AnalysisService`, and `frontend/src/types/index.ts`.
+  - Removed unused `descriptionOnly()` helper in `frontend/src/lib/scoring.ts`.
+  - Updated `SettingsPage` (`checkApiHealth()` diagnostic indicator and accurate DB/ML status) and `frontend/README.md`.
+- **Tests & Known Issues:**
+  - Added `historicalEngagement` round-trip assertions in `backend/tests/api.test.ts` and `backend/tests/persistence.test.ts`, plus `frontend/src/lib/stabilization.test.ts`.
+  - Backend `typecheck`, `build`, and `53/53` single-fork Vitest tests pass (mocked `FakeDb`/`disablePersistence`); frontend `tsc --noEmit` passes. Frontend `vitest`, `next lint`, and `next build` stalled on OneDrive `ReparsePoint` hydration (`frontend/node_modules`).
+- **Deferred:** `@virality/shared` extraction, Prisma baseline migration (with pre-migration DB backup), Auth/ownership, Dashboard/Ideas/Trends/Startup backend modules, Redis, ML service.
+
 ## [0.2.0-phase2] — 2026-12-09
 
 ### Phase 2: System Analysis & Design (`feature/phase-2-system-design`)

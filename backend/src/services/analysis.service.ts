@@ -61,6 +61,12 @@ export interface AnalysisServiceResult {
     platformSuggestions: string[];
 
     historicalDataUsed: boolean;
+    historicalEngagement?: {
+      views?: number;
+      likes?: number;
+      comments?: number;
+      shares?: number;
+    };
     isPrototype: true;
   };
   meta: {
@@ -84,6 +90,20 @@ function normalizeHashtags(hashtags: AnalyzeBody['hashtags']): string {
   return hashtags;
 }
 
+/** Return a normalized historicalEngagement object, or undefined if empty. */
+function normalizeHistoricalEngagement(
+  he: AnalyzeBody['historicalEngagement']
+): AnalysisServiceResult['analysis']['historicalEngagement'] {
+  if (!he) return undefined;
+  const cleaned = {
+    ...(he.views !== undefined && { views: he.views }),
+    ...(he.likes !== undefined && { likes: he.likes }),
+    ...(he.comments !== undefined && { comments: he.comments }),
+    ...(he.shares !== undefined && { shares: he.shares }),
+  };
+  return Object.keys(cleaned).length > 0 ? cleaned : undefined;
+}
+
 export function createAnalysisService(
   persistence?: AnalysisPersistence
 ): AnalysisService {
@@ -95,9 +115,10 @@ export function createAnalysisService(
         .map((h) => h.trim())
         .filter(Boolean);
 
+      const historicalEngagement = normalizeHistoricalEngagement(input.historicalEngagement);
       // The engine only consumes historical data when views > 0; mirror that
       // so `historicalDataUsed` is truthful.
-      const views = input.historicalEngagement?.views ?? 0;
+      const views = historicalEngagement?.views ?? 0;
       const historicalDataUsed = views > 0;
 
       const scoringInput: ScoringInput = {
@@ -141,6 +162,7 @@ export function createAnalysisService(
       // The id/createdAt come back from the DB so history reflects stored rows.
       let id = result.id;
       let createdAt = result.createdAt;
+      let savedHistorical = historicalEngagement;
       if (persistence) {
         const createInput: CreateAnalysisInput = {
           title: result.title,
@@ -152,8 +174,8 @@ export function createAnalysisService(
           ...(result.creatorFollowerCount !== undefined && {
             creatorFollowerCount: result.creatorFollowerCount,
           }),
-          ...(input.historicalEngagement && {
-            historicalEngagement: input.historicalEngagement,
+          ...(historicalEngagement && {
+            historicalEngagement,
           }),
           overallScore: result.viralityScore,
           potentialLevel: result.potentialLevel,
@@ -170,6 +192,7 @@ export function createAnalysisService(
         const saved = await persistence.create(createInput);
         id = saved.id;
         createdAt = saved.createdAt;
+        savedHistorical = saved.historicalEngagement;
       }
 
       return {
@@ -202,6 +225,7 @@ export function createAnalysisService(
           platformSuggestions: result.platformSuggestions,
 
           historicalDataUsed: result.historicalDataUsed,
+          ...(savedHistorical && { historicalEngagement: savedHistorical }),
           isPrototype: true,
         },
         meta: {

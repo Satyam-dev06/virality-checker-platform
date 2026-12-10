@@ -38,6 +38,9 @@ export function persistedToApiAnalysis(record: PersistedAnalysis) {
     platformSuggestions: record.platformSuggestions,
 
     historicalDataUsed: record.historicalDataUsed,
+    ...(record.historicalEngagement !== undefined && {
+      historicalEngagement: record.historicalEngagement,
+    }),
     isPrototype: record.isPrototype,
   };
 }

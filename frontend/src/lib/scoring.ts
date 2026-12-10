@@ -552,11 +552,6 @@ export function analyzeContent(
   return raw;
 }
 
-/** Extract description-only text for factors that should not be influenced by the title. */
-function descriptionOnly(input: ScoringInput): string {
-  return input.description;
-}
-
 /** Clamp a number between min and max. */
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));

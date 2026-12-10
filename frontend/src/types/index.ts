@@ -97,6 +97,12 @@ export interface AnalysisResult {
 
   // Whether historical engagement data was used in the scoring
   historicalDataUsed: boolean;
+  historicalEngagement?: {
+    views?: number;
+    likes?: number;
+    comments?: number;
+    shares?: number;
+  };
 
   isPrototype: boolean;
 }

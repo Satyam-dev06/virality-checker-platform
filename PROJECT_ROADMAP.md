@@ -1,7 +1,7 @@
 # Project Roadmap — Virality Checker Platform
 
-**SDLC Phase:** Phase 2 — System Analysis & Design  
-**Date:** 2026-12-09
+**SDLC Phase:** Phase 3 — Stabilization (Step 1 Complete; Awaiting Approval for Step 2)  
+**Date:** 2026-12-10
 
 ---
 
@@ -10,8 +10,8 @@
 | SDLC Phase | Focus | Status |
 |---|---|---|
 | **Phase 1** | Baseline Assessment, Requirement Analysis & Git/GitHub Setup | **Completed** (`a59beae`) |
-| **Phase 2** | System Analysis & Architecture Design | **Current Phase** (Design docs complete — awaiting review & approval) |
-| **Phase 3** | Stabilization, Bug Fixes & Shared Workspace Refactor | Planned |
+| **Phase 2** | System Analysis & Architecture Design | **Completed** (`ecddf89`) |
+| **Phase 3** | Stabilization, Bug Fixes & Shared Workspace Refactor | **In Progress — Step 1 Complete** (`BUG-01`–`BUG-08` & API cleanup done; Step 2 `@virality/shared` + Prisma baseline deferred) |
 | **Phase 4** | Full-Stack Feature Completion (Dashboard, Ideas, Trends, Startup, Product, Campaign Simulator, Migrations) | Planned |
 | **Phase 5** | Authentication, Security Hardening & Redis Caching | Planned |
 | **Phase 6** | ML Pipeline & FastAPI Service Integration (README Stages 2–5) | Planned |
@@ -26,12 +26,11 @@
 - Defined `@virality/shared` monorepo package strategy, explicit scoring/simulation provenance taxonomy, Prisma migration sequence, Auth/Security architecture, and staged ML pipeline.
 
 ### Milestone A (Phase 3): Codebase Stabilization & Shared Package
-- Initialize Git repository with proper root `.gitignore`; resolve OneDrive `ReparsePoint` tooling issue for reliable `vitest`, `eslint`, and `next build`.
-- Fix all verified UI & validation defects (`BUG-01` through `BUG-08`).
-- Extract `frontend/src/lib/scoring.ts` and `frontend/src/types/index.ts` into a clean shared module/package.
-- Wire `historicalEngagement` into `AnalysisForm.tsx`, `analysis.mapper.ts`, and `AnalysisResultSchema`; wire `onRegenerate` in `AnalysisResults.tsx`.
-- Generate baseline Prisma migrations (`prisma migrate dev --name init`) and add `prisma/seed.ts`.
-- Update `frontend/README.md` and `SettingsPage` (using `checkApiHealth()`) to reflect actual system status.
+- **Step 1 (Done — `feature/phase-3-stabilization`):** Fixed `BUG-01`–`BUG-08`, aligned `AnalysisForm` validation and added optional `historicalEngagement` inputs, refactored `api.ts` `requestEnvelope()`, serialized `historicalEngagement` in backend responses, removed dead `descriptionOnly()`, and updated `SettingsPage` (`checkApiHealth()` diagnostic) + `frontend/README.md`.
+- **Step 2 (Deferred — Awaiting Approval):**
+  - Resolve OneDrive `ReparsePoint` tooling issue for reliable `vitest`, `eslint`, and `next build` (relocate/clone outside OneDrive or pin `node_modules` locally).
+  - Extract shared types, constants, validation, and scoring into `@virality/shared` workspace package.
+  - Back up PostgreSQL database (`pg_dump`) and create baseline Prisma migration (`prisma migrate diff` / `resolve`) + `prisma/seed.ts` (preserving legacy `userId = null` records safely).
 
 ### Milestone B (Phase 4): Full-Stack Completion of Existing UI Modules
 - **Dashboard (`/`):** Add `GET /api/dashboard/summary` (or aggregate from `/api/analyses`) so KPIs, charts, and clickable recent analyses use real PostgreSQL data.

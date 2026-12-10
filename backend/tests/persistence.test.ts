@@ -480,9 +480,19 @@ describe('GET /api/analyses/:id — detail', () => {
     const created = await app.inject({
       method: 'POST',
       url: '/api/analyze',
-      payload: { ...VALID_BODY, title: 'A detailable analysis result' },
+      payload: {
+        ...VALID_BODY,
+        title: 'A detailable analysis result',
+        historicalEngagement: { views: 12000, likes: 900, comments: 45, shares: 80 },
+      },
     });
     const id = created.json().data.id as string;
+    expect(created.json().data.historicalEngagement).toEqual({
+      views: 12000,
+      likes: 900,
+      comments: 45,
+      shares: 80,
+    });
 
     const res = await app.inject({ method: 'GET', url: `/api/analyses/${id}` });
     expect(res.statusCode).toBe(200);
@@ -490,7 +500,26 @@ describe('GET /api/analyses/:id — detail', () => {
     expect(payload.success).toBe(true);
     expect(payload.data.id).toBe(id);
     expect(payload.data.title).toBe('A detailable analysis result');
+    expect(payload.data.historicalDataUsed).toBe(true);
+    expect(payload.data.historicalEngagement).toEqual({
+      views: 12000,
+      likes: 900,
+      comments: 45,
+      shares: 80,
+    });
     expect(payload.meta.apiVersion).toBe('1.0.0');
+
+    const listRes = await app.inject({
+      method: 'GET',
+      url: '/api/analyses?search=detailable',
+    });
+    expect(listRes.statusCode).toBe(200);
+    expect(listRes.json().data.items[0].historicalEngagement).toEqual({
+      views: 12000,
+      likes: 900,
+      comments: 45,
+      shares: 80,
+    });
   });
 
   it('returns 404 with the consistent envelope for a missing record', async () => {
