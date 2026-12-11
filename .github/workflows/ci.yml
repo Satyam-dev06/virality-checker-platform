@@ -139,7 +139,7 @@ jobs:
 
           ready=0
           for _ in $(seq 1 30); do
-            if docker exec "${CTR_ID}" pg_isready -U "${TEST_DB_USER}" -d "${TEST_DB_NAME}" >/dev/null 2>&1; then
+            if docker exec "${CTR_ID}" pg_isready -h 127.0.0.1 -p 5432 -U "${TEST_DB_USER}" -d "${TEST_DB_NAME}" >/dev/null 2>&1; then
               ready=1
               break
             fi
