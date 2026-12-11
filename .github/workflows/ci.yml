@@ -1,0 +1,241 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  verify:
+    name: Build, Lint, Test, and PostgreSQL Integration
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: virality_ci
+          POSTGRES_PASSWORD: virality_ci_password
+          POSTGRES_DB: virality_checker_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U virality_ci -d virality_checker_ci"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate Prisma Client
+        run: npm run prisma:generate
+
+      - name: Build shared package
+        run: npm run build:shared
+
+      - name: Run workspace typecheck
+        run: npm run typecheck
+
+      - name: Run frontend lint
+        run: npm run lint
+
+      - name: Run unit and mocked backend tests
+        run: npm test
+
+      - name: Provision ephemeral PostgreSQL 16 integration environment
+        id: qa_db
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          RUN_ID="ci-${GITHUB_RUN_ID:-local}-${GITHUB_RUN_ATTEMPT:-1}-integ"
+          VOL_NAME="virality-qa-vol-${RUN_ID}"
+          CTR_NAME="virality-qa-${RUN_ID}"
+          TEST_DB_USER="virality_qa"
+          TEST_DB_NAME="virality_checker_test"
+          TEST_DB_PASS="$(node -e "console.log(require('node:crypto').randomBytes(16).toString('hex'))")"
+          echo "::add-mask::${TEST_DB_PASS}"
+
+          docker volume create --label "qa.run=${RUN_ID}" "${VOL_NAME}" >/dev/null
+          {
+            echo "run_id=${RUN_ID}"
+            echo "volume_name=${VOL_NAME}"
+          } >> "${GITHUB_OUTPUT}"
+
+          CTR_ID=""
+          HOST_PORT=""
+          for attempt in $(seq 1 5); do
+            candidate_port="$(node -e "
+              const net = require('node:net');
+              const s = net.createServer();
+              s.listen(0, '127.0.0.1', () => {
+                const p = s.address().port;
+                s.close(() => console.log(p));
+              });
+            ")"
+            if ! [[ "${candidate_port}" =~ ^[0-9]+$ ]] || [ "${candidate_port}" -lt 1 ] || [ "${candidate_port}" -gt 65535 ] || [ "${candidate_port}" -eq 5432 ]; then
+              echo "Skipping invalid or reserved candidate port '${candidate_port}' (attempt ${attempt}/5)." >&2
+              continue
+            fi
+
+            HOST_PORT="${candidate_port}"
+            created_id="$(docker create \
+              --name "${CTR_NAME}" \
+              --label "qa.run=${RUN_ID}" \
+              -p "127.0.0.1:${HOST_PORT}:5432" \
+              -e "POSTGRES_USER=${TEST_DB_USER}" \
+              -e "POSTGRES_PASSWORD=${TEST_DB_PASS}" \
+              -e "POSTGRES_DB=${TEST_DB_NAME}" \
+              -e "POSTGRES_HOST_AUTH_METHOD=scram-sha-256" \
+              -v "${VOL_NAME}:/var/lib/postgresql/data" \
+              postgres:16-alpine)"
+
+            set +e
+            start_err="$(docker start "${created_id}" 2>&1)"
+            start_rc=$?
+            set -e
+
+            if [ "${start_rc}" -eq 0 ]; then
+              CTR_ID="${created_id}"
+              echo "container_id=${CTR_ID}" >> "${GITHUB_OUTPUT}"
+              break
+            fi
+
+            # Verify ownership of the failed container before removing it so the next retry can reuse CTR_NAME safely.
+            failed_ctr_json="$(docker inspect "${created_id}")"
+            node -e "
+              const ctr = JSON.parse(process.argv[1])[0];
+              const [id, runId] = process.argv.slice(2);
+              if (!ctr || ctr.Id !== id || ctr.Config?.Labels?.['qa.run'] !== runId) {
+                throw new Error('Aborting failed-container cleanup: ownership verification failed.');
+              }
+            " "${failed_ctr_json}" "${created_id}" "${RUN_ID}"
+            docker rm -f "${created_id}" >/dev/null
+
+            if echo "${start_err}" | grep -Eqi 'port is already allocated|address already in use|bind for|failed to bind|cannot listen on the tcp port'; then
+              echo "Port ${HOST_PORT} collided during Docker bind (attempt ${attempt}/5); retrying with another port." >&2
+              HOST_PORT=""
+              continue
+            fi
+
+            echo "Aborting: unexpected Docker start failure: ${start_err}" >&2
+            exit 1
+          done
+
+          if [ -z "${CTR_ID}" ] || [ -z "${HOST_PORT}" ]; then
+            echo "Aborting: could not start ephemeral PostgreSQL container after port-collision retries." >&2
+            exit 1
+          fi
+
+          ready=0
+          for _ in $(seq 1 30); do
+            if docker exec "${CTR_ID}" pg_isready -U "${TEST_DB_USER}" -d "${TEST_DB_NAME}" >/dev/null 2>&1; then
+              ready=1
+              break
+            fi
+            sleep 0.5
+          done
+          if [ "${ready}" -ne 1 ]; then
+            echo "Aborting: ephemeral PostgreSQL container did not become ready." >&2
+            exit 1
+          fi
+
+          CTR_JSON="$(docker inspect "${CTR_ID}")"
+          VOL_JSON="$(docker volume inspect "${VOL_NAME}")"
+          node -e "
+            const ctr = JSON.parse(process.argv[1])[0];
+            const vol = JSON.parse(process.argv[2])[0];
+            const [ctrId, volName, runId, hostPort] = process.argv.slice(3);
+            if (!ctr || ctr.Id !== ctrId) throw new Error('Container ID mismatch');
+            if (ctr.Config?.Labels?.['qa.run'] !== runId) throw new Error('Container qa.run label mismatch');
+            if (ctr.Mounts?.[0]?.Name !== volName) throw new Error('Container volume mount mismatch');
+            const portCfg = ctr.HostConfig?.PortBindings?.['5432/tcp'];
+            if (!Array.isArray(portCfg) || portCfg.length !== 1 || portCfg[0]?.HostIp !== '127.0.0.1' || portCfg[0]?.HostPort !== hostPort) {
+              throw new Error('Pinned HostConfig.PortBindings mismatch: ' + JSON.stringify(portCfg));
+            }
+            const bindings = ctr.NetworkSettings?.Ports?.['5432/tcp'];
+            if (!Array.isArray(bindings) || bindings.length !== 1) {
+              throw new Error('Unexpected port bindings: ' + JSON.stringify(bindings));
+            }
+            const b = bindings[0];
+            if (!b || b.HostIp !== '127.0.0.1' || b.HostPort !== hostPort) {
+              throw new Error('Published port mapping mismatch: ' + JSON.stringify(b));
+            }
+            if (!vol || vol.Name !== volName || vol.Labels?.['qa.run'] !== runId) {
+              throw new Error('Volume identity or qa.run label mismatch');
+            }
+          " "${CTR_JSON}" "${VOL_JSON}" "${CTR_ID}" "${VOL_NAME}" "${RUN_ID}" "${HOST_PORT}"
+
+          SQL_IDENTITY="$(docker exec -e "PGPASSWORD=${TEST_DB_PASS}" "${CTR_ID}" \
+            psql -h 127.0.0.1 -p 5432 -U "${TEST_DB_USER}" -d "${TEST_DB_NAME}" \
+            -t -A -c "SELECT inet_server_port(), current_database();")"
+          if [ "${SQL_IDENTITY}" != "5432|${TEST_DB_NAME}" ]; then
+            echo "Aborting: unexpected SQL identity '${SQL_IDENTITY}'." >&2
+            exit 1
+          fi
+
+          EPHEMERAL_DATABASE_URL="postgresql://${TEST_DB_USER}:${TEST_DB_PASS}@127.0.0.1:${HOST_PORT}/${TEST_DB_NAME}"
+          echo "::add-mask::${EPHEMERAL_DATABASE_URL}"
+          echo "database_url=${EPHEMERAL_DATABASE_URL}" >> "${GITHUB_OUTPUT}"
+
+          DATABASE_URL="${EPHEMERAL_DATABASE_URL}" npm exec --workspace=virality-checker-backend -- prisma migrate deploy --schema prisma/schema.prisma
+          DATABASE_URL="${EPHEMERAL_DATABASE_URL}" npm exec --workspace=virality-checker-backend -- prisma migrate status --schema prisma/schema.prisma
+
+      - name: Run live PostgreSQL integration tests
+        env:
+          DATABASE_URL: ${{ steps.qa_db.outputs.database_url }}
+          QA_POSTGRES_CONTAINER_ID: ${{ steps.qa_db.outputs.container_id }}
+          QA_POSTGRES_RUN_ID: ${{ steps.qa_db.outputs.run_id }}
+        run: npm run test:integration
+
+      - name: Ownership-verified cleanup of ephemeral PostgreSQL resources
+        if: always() && (steps.qa_db.outputs.container_id != '' || steps.qa_db.outputs.volume_name != '')
+        shell: bash
+        env:
+          RUN_ID: ${{ steps.qa_db.outputs.run_id }}
+          CTR_ID: ${{ steps.qa_db.outputs.container_id }}
+          VOL_NAME: ${{ steps.qa_db.outputs.volume_name }}
+        run: |
+          set -euo pipefail
+
+          if [ -z "${RUN_ID}" ]; then
+            echo "Aborting cleanup: qa.run identifier is empty." >&2
+            exit 1
+          fi
+
+          if [ -n "${CTR_ID}" ]; then
+            CTR_JSON="$(docker inspect "${CTR_ID}")"
+            node -e "
+              const ctr = JSON.parse(process.argv[1])[0];
+              const [id, runId] = process.argv.slice(2);
+              if (!ctr || ctr.Id !== id || ctr.Config?.Labels?.['qa.run'] !== runId) {
+                throw new Error('Aborting container cleanup: ownership verification failed.');
+              }
+            " "${CTR_JSON}" "${CTR_ID}" "${RUN_ID}"
+            docker rm -f "${CTR_ID}" >/dev/null
+          fi
+
+          if [ -n "${VOL_NAME}" ]; then
+            VOL_JSON="$(docker volume inspect "${VOL_NAME}")"
+            node -e "
+              const vol = JSON.parse(process.argv[1])[0];
+              const [name, runId] = process.argv.slice(2);
+              if (!vol || vol.Name !== name || vol.Labels?.['qa.run'] !== runId) {
+                throw new Error('Aborting volume cleanup: ownership verification failed.');
+              }
+            " "${VOL_JSON}" "${VOL_NAME}" "${RUN_ID}"
+            docker volume rm "${VOL_NAME}" >/dev/null
+          fi
+
+      - name: Build all workspaces
+        run: npm run build
