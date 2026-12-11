@@ -4,13 +4,15 @@ import {
   MAX_ENGAGEMENT_METRIC,
   buildAnalyzePayload,
   buildHistoricalEngagement,
-  parseOptionalInt,
   validateAnalyzeForm,
   type AnalysisFormValues,
 } from '@/lib/analyze-input';
 import { generateContentIdeas, generateTrendTopics } from '@/lib/demo-data';
-import { validateAnalysisInput } from '@/lib/scoring';
-import { CONTENT_CATEGORIES } from '@/types';
+import {
+  CONTENT_CATEGORIES,
+  parseOptionalInt,
+  validateAnalysisInput,
+} from '@virality/shared';
 
 describe('Stabilization regression tests', () => {
   afterEach(() => {

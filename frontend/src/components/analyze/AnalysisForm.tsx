@@ -1,7 +1,15 @@
 'use client';
 
 import { useState } from 'react';
-import { PLATFORMS, CONTENT_CATEGORIES, TARGET_AUDIENCES, ContentPlatform } from '@/types';
+import {
+  PLATFORMS,
+  CONTENT_CATEGORIES,
+  TARGET_AUDIENCES,
+  TITLE_MAX_LENGTH,
+  DESCRIPTION_MAX_LENGTH,
+  HASHTAGS_MAX_LENGTH,
+  type ContentPlatform,
+} from '@virality/shared';
 import {
   type AnalysisFormValues,
   validateAnalyzeForm,
@@ -65,7 +73,7 @@ export default function AnalysisForm({ onSubmit, isSubmitting = false }: Analysi
           onChange={(e) => update('title', e.target.value)}
           placeholder="e.g., 5 AI Tools That Will Change Your Workflow"
           className={cn('input-field', errors.title ? 'border-red-500' : '')}
-          maxLength={200}
+          maxLength={TITLE_MAX_LENGTH}
         />
         {errors.title && <p className="text-red-400 text-xs mt-1">{errors.title}</p>}
       </div>
@@ -79,7 +87,7 @@ export default function AnalysisForm({ onSubmit, isSubmitting = false }: Analysi
           placeholder="Describe your content idea, script, or what you plan to create..."
           className={cn('input-field min-h-[120px] resize-y', errors.description ? 'border-red-500' : '')}
           rows={4}
-          maxLength={5000}
+          maxLength={DESCRIPTION_MAX_LENGTH}
         />
         {errors.description && <p className="text-red-400 text-xs mt-1">{errors.description}</p>}
       </div>
@@ -142,7 +150,7 @@ export default function AnalysisForm({ onSubmit, isSubmitting = false }: Analysi
             onChange={(e) => update('hashtags', e.target.value)}
             placeholder="#AI #productivity #tech"
             className="input-field"
-            maxLength={500}
+            maxLength={HASHTAGS_MAX_LENGTH}
           />
         </div>
         <div>

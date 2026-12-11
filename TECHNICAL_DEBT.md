@@ -22,11 +22,8 @@
 
 ## 2. Architectural & Design Debt
 
-### TD-01: Cross-Package Relative Coupling (`backend` importing `frontend/src`)
-- `backend/src/shared/scoring.ts` imports `../../../frontend/src/lib/scoring` and `../../../frontend/src/types`.
-- `backend/tsconfig.json` sets `"rootDir": ".."` so `backend/dist/` emits `dist/backend/src/...` and `dist/frontend/src/...` (`package.json` `main` is `"dist/backend/src/server.js"`).
-- **Risk:** Dockerizing `backend/` alone breaks builds unless `frontend/src/` is copied into the backend build context; changes in `frontend/src/lib/scoring.ts` (such as importing `@/` aliases or browser APIs) will break backend compilation.
-- **Remediation:** Extract shared types, constants, validation, and scoring into a dedicated workspace package (e.g., `packages/shared`) or npm workspaces.
+### TD-01: Cross-Package Relative Coupling (`backend` importing `frontend/src`) *(Resolved)*
+- **Resolution (`feature/phase-3-stabilization`):** Extracted shared scoring, domain types, reference constants, and validation helpers/bounds into `packages/shared` (`@virality/shared`) under root npm workspaces. Removed `backend/src/shared/scoring.ts` and duplicated `frontend/src/lib/scoring.ts` / `frontend/src/lib/scoring.test.ts`, switched both backend and frontend consumers to `@virality/shared` (keeping UI-only types in `frontend/src/types/index.ts`), updated `backend/tsconfig.json` / `backend/tsconfig.build.json` (`"rootDir": "src"`) to emit `backend/dist/server.js` cleanly with no `dist/frontend/` or `dist/backend/src/`, and updated `backend/package.json` `main` / `start` to `dist/server.js`.
 
 ### TD-02: Missing Prisma Migrations Directory
 - `backend/prisma/` contains only `schema.prisma` with no `migrations/` history.

@@ -22,25 +22,21 @@
  */
 
 import type { Prisma } from '@prisma/client';
-import type { DbClient } from '../db/prisma';
 import {
   MAX_CREATOR_FOLLOWER_COUNT,
   MAX_HISTORICAL_ENGAGEMENT_METRIC,
-} from '../schemas/analysis.schema';
+  type FactorScores,
+  type HistoricalEngagement,
+  type PotentialLevel,
+} from '@virality/shared';
+import type { DbClient } from '../db/prisma';
 
 // ---------------------------------------------------------------------------
 // Types
 // ---------------------------------------------------------------------------
 
 /** The six factor scores, stored as a JSON object in the DB. */
-export interface FactorScores {
-  hookStrength: number;
-  audienceRelevance: number;
-  novelty: number;
-  shareability: number;
-  emotionalAppeal: number;
-  trendAlignment: number;
-}
+export type { FactorScores };
 
 /** Shape returned by the service — mirrors the API's analysis shape. */
 export interface PersistedAnalysis {
@@ -53,15 +49,10 @@ export interface PersistedAnalysis {
   hashtags: string[];
   creatorFollowerCount?: number;
 
-  historicalEngagement?: {
-    views?: number;
-    likes?: number;
-    comments?: number;
-    shares?: number;
-  };
+  historicalEngagement?: HistoricalEngagement;
 
   overallScore: number;
-  potentialLevel: 'low' | 'medium' | 'high';
+  potentialLevel: PotentialLevel;
   factorScores: FactorScores;
 
   strengths: string[];
@@ -87,14 +78,9 @@ export interface CreateAnalysisInput {
   targetAudience: string;
   hashtags: string[];
   creatorFollowerCount?: number;
-  historicalEngagement?: {
-    views?: number;
-    likes?: number;
-    comments?: number;
-    shares?: number;
-  };
+  historicalEngagement?: HistoricalEngagement;
   overallScore: number;
-  potentialLevel: 'low' | 'medium' | 'high';
+  potentialLevel: PotentialLevel;
   factorScores: FactorScores;
   strengths: string[];
   weaknesses: string[];
@@ -268,7 +254,7 @@ function toPersisted(row: Row): PersistedAnalysis {
     }),
     ...(Object.keys(historical).length > 0 && { historicalEngagement: historical }),
     overallScore: row.overallScore,
-    potentialLevel: row.potentialLevel as 'low' | 'medium' | 'high',
+    potentialLevel: row.potentialLevel as PotentialLevel,
     factorScores: row.factorScores as FactorScores,
     strengths: row.strengths ?? [],
     weaknesses: row.weaknesses ?? [],

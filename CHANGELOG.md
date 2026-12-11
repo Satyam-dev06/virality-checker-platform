@@ -2,6 +2,21 @@
 
 All notable milestones and SDLC checkpoints for **Virality Checker Platform** will be documented in this file.
 
+## [0.3.0-phase3-step2b] — 2026-12-11
+
+### Phase 3 Stabilization Step 2B: Full Migration to `@virality/shared` (`feature/phase-3-stabilization`)
+- **Removed Backend-to-Frontend Source Coupling:**
+  - Deleted cross-directory re-export bridge `backend/src/shared/scoring.ts`.
+  - Updated `backend/src/services/analysis.service.ts`, `backend/src/schemas/analysis.schema.ts`, and `backend/src/services/analysis-persistence.service.ts` to consume shared scoring functions, domain types, constants, and validation limits from `@virality/shared` (`packages/shared`) while preserving TypeBox runtime validation, exact error messages, and safe `BigInt`-to-`number` persistence and JSON serialization.
+  - Updated `backend/tsconfig.json` (`"rootDir": "."`), `backend/tsconfig.build.json` (`"rootDir": "src"`), and `backend/package.json` (`main` / `start` -> `dist/server.js`) so production builds emit `backend/dist/server.js` cleanly without `dist/frontend/` or `dist/backend/src/`.
+- **Completed Frontend Cutover & Duplicate Removal:**
+  - Updated `frontend/src/types/index.ts` to re-export shared domain types and constants from `@virality/shared` while preserving frontend-only UI/demo types (`ContentAnalysisInput`, `ContentIdea`, `TrendTopic`, `StartupAnalysis`, `AnalysisSummary`).
+  - Updated `frontend/src/lib/analyze-input.ts`, `frontend/src/components/analyze/AnalysisForm.tsx`, and `frontend/src/lib/stabilization.test.ts` to import shared bounds, validation, and `parseOptionalInt` from `@virality/shared`.
+  - Deleted duplicated `frontend/src/lib/scoring.ts` and `frontend/src/lib/scoring.test.ts` after verifying parity against `packages/shared/tests/scoring.test.ts`.
+- **Verification:**
+  - `npm run build:shared`, `npm run typecheck`, `npm run lint`, and `npm run build` passed across `@virality/shared`, `backend`, and `frontend` (`10/10` static pages; `backend/dist/server.js` verified cleanly).
+  - `npm run test` passed `109/109`: `@virality/shared` `34/34`, `frontend` `47` -> `13/13` (after moving 34 scoring tests into `@virality/shared`), and `backend` `62/62` (`persistence.test.ts`: 35, `api.test.ts`: 27 using mocked `FakeDb` / `disablePersistence`; live PostgreSQL integration remains unverified).
+
 ## [0.3.0-phase3-step1] — 2026-12-10
 
 ### Phase 3 Stabilization Step 1: Existing Application Fixes (`feature/phase-3-stabilization`)

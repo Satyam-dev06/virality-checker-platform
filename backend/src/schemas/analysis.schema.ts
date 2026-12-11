@@ -8,36 +8,36 @@
  */
 
 import { Type, type Static } from '@sinclair/typebox';
+import {
+  SUPPORTED_PLATFORMS,
+  SUPPORTED_CATEGORIES,
+  MAX_HISTORICAL_ENGAGEMENT_METRIC,
+  MAX_CREATOR_FOLLOWER_COUNT,
+  TITLE_MIN_LENGTH,
+  TITLE_MAX_LENGTH,
+  DESCRIPTION_MIN_LENGTH,
+  DESCRIPTION_MAX_LENGTH,
+  TARGET_AUDIENCE_MIN_LENGTH,
+  TARGET_AUDIENCE_MAX_LENGTH,
+  HASHTAGS_MAX_LENGTH,
+  HASHTAGS_MAX_ITEMS,
+  HASHTAG_ITEM_MAX_LENGTH,
+  type ContentPlatform,
+} from '@virality/shared';
 
 // ---------------------------------------------------------------------------
-// Reference data (must mirror the frontend's known platforms/categories)
+// Reference data (imported from @virality/shared)
 // ---------------------------------------------------------------------------
 
-export const SUPPORTED_PLATFORMS = [
-  'instagram-reels',
-  'youtube-shorts',
-  'linkedin',
-  'x',
-] as const;
+export {
+  SUPPORTED_PLATFORMS,
+  SUPPORTED_CATEGORIES,
+  MAX_HISTORICAL_ENGAGEMENT_METRIC,
+  MAX_CREATOR_FOLLOWER_COUNT,
+};
 
 /** Type-level union of the supported platform slugs. */
-export type PlatformValue = (typeof SUPPORTED_PLATFORMS)[number];
-
-export const SUPPORTED_CATEGORIES = [
-  'Educational',
-  'Entertaining',
-  'Inspirational',
-  'Productivity',
-  'Tech & Innovation',
-  'Business & Finance',
-  'Health & Wellness',
-  'Lifestyle',
-  'Entertainment',
-  'News & Current Events',
-  'How-to & Tutorials',
-  'Behind the Scenes',
-  'Other',
-] as const;
+export type PlatformValue = ContentPlatform;
 
 // ---------------------------------------------------------------------------
 // Request schemas
@@ -47,9 +47,6 @@ export const PlatformSchema = Type.String({
   enum: [...SUPPORTED_PLATFORMS],
   description: 'Target content platform.',
 });
-
-export const MAX_HISTORICAL_ENGAGEMENT_METRIC = 1_000_000_000_000;
-export const MAX_CREATOR_FOLLOWER_COUNT = 2_000_000_000;
 
 export const HistoricalEngagementSchema = Type.Object(
   {
@@ -63,10 +60,14 @@ export const HistoricalEngagementSchema = Type.Object(
 
 export const AnalyzeBodySchema = Type.Object(
   {
-    title: Type.String({ minLength: 4, maxLength: 200, description: 'Content title or idea.' }),
+    title: Type.String({
+      minLength: TITLE_MIN_LENGTH,
+      maxLength: TITLE_MAX_LENGTH,
+      description: 'Content title or idea.',
+    }),
     description: Type.String({
-      minLength: 15,
-      maxLength: 5000,
+      minLength: DESCRIPTION_MIN_LENGTH,
+      maxLength: DESCRIPTION_MAX_LENGTH,
       description: 'Content description or script.',
     }),
     platform: PlatformSchema,
@@ -74,12 +75,18 @@ export const AnalyzeBodySchema = Type.Object(
       enum: [...SUPPORTED_CATEGORIES],
       description: 'Content category.',
     }),
-    targetAudience: Type.String({ minLength: 1, maxLength: 200, description: 'Target audience.' }),
+    targetAudience: Type.String({
+      minLength: TARGET_AUDIENCE_MIN_LENGTH,
+      maxLength: TARGET_AUDIENCE_MAX_LENGTH,
+      description: 'Target audience.',
+    }),
     hashtags: Type.Optional(
       Type.Union(
         [
-          Type.String({ maxLength: 500 }),
-          Type.Array(Type.String({ minLength: 1, maxLength: 100 }), { maxItems: 30 }),
+          Type.String({ maxLength: HASHTAGS_MAX_LENGTH }),
+          Type.Array(Type.String({ minLength: 1, maxLength: HASHTAG_ITEM_MAX_LENGTH }), {
+            maxItems: HASHTAGS_MAX_ITEMS,
+          }),
         ],
         { description: 'Optional hashtags, as a comma-separated string or an array.' }
       )

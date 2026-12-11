@@ -2,7 +2,7 @@
  * Analysis service.
  *
  * Thin orchestration layer around the SHARED scoring engine
- * (`frontend/src/lib/scoring.ts`, re-exported via `src/shared/scoring.ts`).
+ * (`@virality/shared`).
  * The algorithm is not duplicated here — this service only adapts the
  * validated API input to the engine's input shape and formats the response.
  */
@@ -12,7 +12,9 @@ import {
   buildAnalysisResult,
   type ScoringInput,
   type ContentPlatform,
-} from '../shared/scoring';
+  type HistoricalEngagement,
+  type PotentialLevel,
+} from '@virality/shared';
 import type { AnalyzeBody } from '../schemas/analysis.schema';
 import { loadConfig, type AppConfig } from '../config';
 import type {
@@ -44,7 +46,7 @@ export interface AnalysisServiceResult {
     createdAt: string;
 
     viralityScore: number;
-    potentialLevel: 'low' | 'medium' | 'high';
+    potentialLevel: PotentialLevel;
 
     hookStrength: number;
     audienceRelevance: number;
@@ -61,12 +63,7 @@ export interface AnalysisServiceResult {
     platformSuggestions: string[];
 
     historicalDataUsed: boolean;
-    historicalEngagement?: {
-      views?: number;
-      likes?: number;
-      comments?: number;
-      shares?: number;
-    };
+    historicalEngagement?: HistoricalEngagement;
     isPrototype: true;
   };
   meta: {

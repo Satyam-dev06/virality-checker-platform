@@ -1,9 +1,16 @@
-import { validateAnalysisInput } from '@/lib/scoring';
+import {
+  MAX_CREATOR_FOLLOWER_COUNT,
+  MAX_HISTORICAL_ENGAGEMENT_METRIC,
+  parseOptionalInt,
+  validateAnalysisInput,
+  type ContentPlatform,
+  type HistoricalEngagement,
+} from '@virality/shared';
 import type { AnalyzeRequestPayload } from '@/lib/api';
-import type { ContentPlatform } from '@/types';
 
-export const MAX_FOLLOWER_COUNT = 2_000_000_000;
-export const MAX_ENGAGEMENT_METRIC = 1_000_000_000_000;
+export const MAX_FOLLOWER_COUNT = MAX_CREATOR_FOLLOWER_COUNT;
+export const MAX_ENGAGEMENT_METRIC = MAX_HISTORICAL_ENGAGEMENT_METRIC;
+export { parseOptionalInt };
 
 export interface AnalysisFormValues {
   title: string;
@@ -19,30 +26,7 @@ export interface AnalysisFormValues {
   historicalShares: string;
 }
 
-export interface HistoricalEngagementPayload {
-  views?: number;
-  likes?: number;
-  comments?: number;
-  shares?: number;
-}
-
-/**
- * Parse an optional non-negative integer input string using `Number()`.
- *
- * Returns `undefined` for empty strings and rejects non-integer, negative,
- * non-finite, or unsafe values (such as decimals or trailing text) instead of
- * silently truncating them like `Number.parseInt()`. Scientific notation
- * representing a safe non-negative integer (e.g. `"1e3"` -> `1000`) is kept.
- */
-export function parseOptionalInt(raw: string): number | undefined {
-  const trimmed = raw.trim();
-  if (!trimmed) return undefined;
-  const num = Number(trimmed);
-  if (!Number.isSafeInteger(num) || num < 0) {
-    return undefined;
-  }
-  return num === 0 ? 0 : num;
-}
+export type HistoricalEngagementPayload = HistoricalEngagement;
 
 function validateOptionalNonNegativeInt(
   raw: string,
