@@ -24,38 +24,43 @@ This is a **prototype demo**. All scores shown are heuristic estimates, NOT pred
 - Python + FastAPI
 - XGBoost, scikit-learn, Sentence Transformers
 
-### Database (Implemented for Analyses; Migrations & Auth Planned)
-- PostgreSQL + Prisma ORM (`analyses` table)
+### Database (Implemented for Analyses; Migrations Added; Auth Planned)
+- PostgreSQL + Prisma ORM (`analyses` table; SQL migrations in `backend/prisma/migrations/`)
 - Redis for caching (Planned)
 
 ## Getting Started
 
 ### Prerequisites
-- Node.js 20+
-- npm 10+
+- Node.js >= 20.9 (or >= 22)
+- npm >= 10
 
-### Installation
+### Installation (From Repository Root)
+
+Because npm 11 skips `@prisma/client` postinstall lifecycle scripts unless explicitly allowed, run `prisma:generate` right after `npm ci`:
 
 ```bash
-cd frontend
-npm install
+npm ci
+npm run prisma:generate
 ```
 
-### Development
+### Development & Verification (From Repository Root)
 
 ```bash
-cd frontend
-npm run dev
+npm run dev:backend   # builds @virality/shared, generates Prisma Client, starts Fastify API
+npm run dev:frontend  # builds @virality/shared, starts Next.js app on http://localhost:3000
+npm run typecheck     # typechecks @virality/shared, backend, and frontend
+npm run lint          # runs frontend ESLint checks
+npm run test          # runs shared, frontend, and backend Vitest suites
 ```
 
 Open [http://localhost:3000](http://localhost:3000) in your browser.
 
-### Build
+### Build (From Repository Root)
 
 ```bash
-cd frontend
-npm run build
-npm start
+npm run build         # builds @virality/shared, generates Prisma Client, builds backend & frontend
+npm run start:backend
+npm run start:frontend
 ```
 
 ## Features

@@ -25,21 +25,21 @@
 ### TD-01: Cross-Package Relative Coupling (`backend` importing `frontend/src`) *(Resolved)*
 - **Resolution (`feature/phase-3-stabilization`):** Extracted shared scoring, domain types, reference constants, and validation helpers/bounds into `packages/shared` (`@virality/shared`) under root npm workspaces. Removed `backend/src/shared/scoring.ts` and duplicated `frontend/src/lib/scoring.ts` / `frontend/src/lib/scoring.test.ts`, switched both backend and frontend consumers to `@virality/shared` (keeping UI-only types in `frontend/src/types/index.ts`), updated `backend/tsconfig.json` / `backend/tsconfig.build.json` (`"rootDir": "src"`) to emit `backend/dist/server.js` cleanly with no `dist/frontend/` or `dist/backend/src/`, and updated `backend/package.json` `main` / `start` to `dist/server.js`.
 
-### TD-02: Missing Prisma Migrations Directory
-- `backend/prisma/` contains only `schema.prisma` with no `migrations/` history.
-- **Risk:** Environments cannot run `prisma migrate deploy` reproducibly; schema drift between local Docker Postgres and future staging/production DBs is likely.
+### TD-02: Live PostgreSQL Migration Execution Pending Verification *(Migration History Added)*
+- `backend/prisma/migrations/` now contains `migration_lock.toml`, `0001_baseline_analyses/migration.sql`, and `0002_widen_historical_engagement_bigint/migration.sql` (matching `backend/prisma/schema.prisma` offline), replacing the earlier lack of migration files.
+- **Remaining Risk:** Running `prisma migrate resolve --applied` / `prisma migrate deploy` against a live PostgreSQL database remains unverified in this environment.
 
 ### TD-03: In-Memory Rate Limiting & No Distributed Store
 - `@fastify/rate-limit` uses in-memory per-process counters.
 - **Risk:** Horizontal scaling (multiple backend instances) bypasses per-IP rate limits until backed by Redis (`REDIS_URL`).
 
-### TD-04: Unpersisted & Omitted Historical Engagement Round-Trip
-- `backend/prisma/schema.prisma` stores `historicalViews`, `historicalLikes`, `historicalComments`, `historicalShares` and `AnalysisPersistence` returns them, but `persistedToApiAnalysis()` (`analysis.mapper.ts`) and `AnalysisResultSchema` discard them on API output. Meanwhile `AnalysisForm.tsx` cannot submit them.
+### TD-04: Historical Engagement Live PostgreSQL Verification Pending *(Code & Mocked Tests Resolved)*
+- `AnalysisForm.tsx`, `analysis.schema.ts`, `persistedToApiAnalysis()`, and `analysis-persistence.service.ts` now accept, validate (`0..1,000,000,000,000`), persist (`BigInt?`), and safely serialize `historicalEngagement` values as JS `number`s (verified against in-memory `FakeDb`).
+- **Remaining Risk:** End-to-end execution against a live PostgreSQL instance has not been performed yet.
 
-### TD-05: Duplicate Heuristic Implementations & Unused Helpers
-- `frontend/src/lib/demo-data.ts` still contains `generateAnalysisResult()` (a random-seeded older scorer) alongside the real `scoring.ts` engine.
-- `frontend/src/lib/scoring.ts` has unused `descriptionOnly()` (line 556) and `backend/src/services/analysis.service.ts` silently slices `alternativeHooks` to 3 while `buildAnalysisResult` generates 5.
-- `frontend/src/lib/api.ts` exports `checkApiHealth()`, which is unused across all pages.
+### TD-05: Legacy Demo Scorer & Hook-Count Mismatch
+- `frontend/src/lib/demo-data.ts` still contains `generateAnalysisResult()` (a random-seeded older prototype scorer with no callers) alongside `@virality/shared`'s scoring engine.
+- `backend/src/services/analysis.service.ts` still slices `alternativeHooks` to `ALTERNATIVE_HOOK_COUNT` (`3`) while `@virality/shared` `buildAnalysisResult()` generates `5`.
 
 ### TD-06: Environment Configuration Drift
 - `frontend/.env.local` contains unused server-side placeholders (`DATABASE_URL`, `REDIS_URL`, `ML_SERVICE_URL`) and omits `NEXT_PUBLIC_API_URL` (relying on hardcoded fallback `http://localhost:4000`).
@@ -68,11 +68,11 @@
 1. **OneDrive Files On-Demand (`ReparsePoint`) Stalls (`OPS-01`):**
    - The project resides inside `C:\Users\satya\OneDrive\Desktop\...` with `Archive, ReparsePoint` attributes on `node_modules`.
    - `next lint`, `next build`, and frontend `vitest` stalled in this environment, and default backend `vitest` worker threads timed out under I/O contention (only passing `53/53` with `--pool=forks --poolOptions.forks.singleFork --testTimeout=30000`).
-2. **No Git Version Control (`OPS-02`):**
-   - Workspace is not a Git repository; no commit history, branching, or `.gitignore` enforcement at root.
+2. **No Git Version Control (`OPS-02` — Resolved):**
+   - Repository is now initialized with root `.gitignore`, `main`, `develop`, and feature-branch workflow, and verified commit history.
 3. **Zero UI / Component / E2E Tests & No Live DB Tests (`OPS-03`):**
-   - Backend tests use `FakeDb` or `disablePersistence: true`; no integration test runs against real PostgreSQL.
-   - Frontend tests (`scoring.test.ts`) only test `scoring.ts`; zero React Testing Library or Playwright tests exist for pages, forms, or API client error states.
+   - Backend tests (`62` tests) use `FakeDb` or `disablePersistence: true`; no integration test runs against live PostgreSQL.
+   - Unit and client integration suites exist for `@virality/shared` (`34` tests in `packages/shared/tests/scoring.test.ts`) and frontend helpers/API client (`13` tests in `frontend/src/lib/stabilization.test.ts`), while zero React Testing Library component tests or Playwright E2E tests exist for UI flows.
 4. **React Hook / ESLint Cleanup (`OPS-04`):**
    - `ScoreBar.tsx` and `ScoreRing.tsx` `useEffect` hooks read `animatedScore` without listing it in dependency arrays; `next lint` is deprecated in Next.js 15/16.
 5. **Documentation Drift (`OPS-05`):**

@@ -16,6 +16,24 @@ All notable milestones and SDLC checkpoints for **Virality Checker Platform** wi
 - **Verification:**
   - `npm run build:shared`, `npm run typecheck`, `npm run lint`, and `npm run build` passed across `@virality/shared`, `backend`, and `frontend` (`10/10` static pages; `backend/dist/server.js` verified cleanly).
   - `npm run test` passed `109/109`: `@virality/shared` `34/34`, `frontend` `47` -> `13/13` (after moving 34 scoring tests into `@virality/shared`), and `backend` `62/62` (`persistence.test.ts`: 35, `api.test.ts`: 27 using mocked `FakeDb` / `disablePersistence`; live PostgreSQL integration remains unverified).
+- **Clean-Install Prisma & Docs Follow-up:**
+  - Wired `npm run prisma:generate` ahead of backend commands in root `package.json` (`typecheck:backend`, `build:backend`, `test:backend`, `dev:backend`) so clean `npm ci` installs under npm 11 succeed without manual script approval, and synchronized root setup instructions in `frontend/README.md` plus `TECHNICAL_DEBT.md`.
+
+## [0.3.0-phase3-step2a] — 2026-12-10
+
+### Phase 3 Stabilization Step 2A: Database Compatibility & Migration Preparation (`feature/phase-3-stabilization`, `aee6b90`)
+- **Historical Engagement Widened (`INTEGER` -> `BIGINT`):**
+  - Updated `historicalViews`, `historicalLikes`, `historicalComments`, and `historicalShares` in `backend/prisma/schema.prisma` from `Int?` (`INT4` max `2,147,483,647`) to `BigInt?` (`POSTGRESQL BIGINT` / `INT8`) to align storage with the `0–1,000,000,000,000` (`1e12`) validation ceiling while keeping `creatorFollowerCount` (`Int?`, max `2,000,000,000`) within `INT4`.
+  - Updated `DATABASE_DESIGN.md` to document `BIGINT` / `BigInt?` column types, JS `number` public API serialization, and the `0–1,000,000,000,000` input limit.
+- **Persistence Guards & Validation Parity:**
+  - Added `toSafeInt`, `toStoredBigInt`, and `fromStoredBigInt` in `backend/src/services/analysis-persistence.service.ts` to enforce `[0, 1_000_000_000_000]` on writes and reject any stored `bigint` outside `[0, Number.MAX_SAFE_INTEGER]` with `PersistenceError('DATABASE_ERROR')` (HTTP `503`), preventing raw `bigint` leakage into JSON responses.
+  - Exported shared bounds (`MAX_HISTORICAL_ENGAGEMENT_METRIC`, `MAX_CREATOR_FOLLOWER_COUNT`) in `backend/src/schemas/analysis.schema.ts` and enforced max bounds in `frontend/src/lib/analyze-input.ts`.
+  - Updated `backend/tests/helpers/fake-db.ts` with `toFakePgInt4` (`creatorFollowerCount`) and `toFakePgBigInt` (native `bigint | null` storage on `historical_*` columns).
+- **Baseline & Non-Destructive Widening Migrations:**
+  - Added `backend/prisma/migrations/migration_lock.toml` (`postgresql`), `0001_baseline_analyses/migration.sql` (matching the initial `INTEGER` table schema for fresh DBs or `prisma migrate resolve --applied` baselines), and `0002_widen_historical_engagement_bigint/migration.sql` (`ALTER TABLE "analyses" ALTER COLUMN ... SET DATA TYPE BIGINT` preserving existing rows).
+- **Verification & Limitations:**
+  - Verified Prisma Client `6.19.3` generation, offline `prisma validate` (dummy `DATABASE_URL`), `tsc` typecheck/build, `next lint`, and Vitest (`47/47` frontend, `62/62` backend with boundary, `BigInt`, and `DATABASE_ERROR` / `503` tests using mocked `FakeDb`).
+  - No live PostgreSQL connection, migration execution (`prisma migrate deploy`), or real-database integration test was performed.
 
 ## [0.3.0-phase3-step1] — 2026-12-10
 
