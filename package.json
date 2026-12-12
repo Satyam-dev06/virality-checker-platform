@@ -1,4 +1,3 @@
-
 {
   "name": "virality-checker-platform",
   "private": true,
@@ -38,7 +37,7 @@
     "lint": "npm run build:shared && npm run lint --workspace=frontend",
     "test:shared": "npm test --workspace=@virality/shared",
     "test:frontend": "npm run build:shared && npm test --workspace=frontend",
-    "test:backend": "npm run build:shared && npm run prisma:ensure && npm test --workspace=virality-checker-backend -- --pool=forks --poolOptions.forks.singleFork",
+    "test:backend": "npm run build:shared && npm run prisma:ensure && npm test --workspace=virality-checker-backend -- --pool=forks --maxWorkers=1 --no-file-parallelism",
     "test:integration": "npm run build:shared && npm run prisma:ensure && npm run test:integration --workspace=virality-checker-backend",
     "test": "npm run test:shared && npm run test:frontend && npm run test:backend",
     "dev:shared": "npm run dev --workspace=@virality/shared",
