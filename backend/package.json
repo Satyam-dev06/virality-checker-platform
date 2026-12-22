@@ -3,13 +3,14 @@
   "version": "0.1.0",
   "private": true,
   "description": "Fastify backend API for the Virality Checker (Phase 3). Serves the shared heuristic scoring engine over HTTP.",
-  "main": "dist/backend/src/server.js",
+  "main": "dist/server.js",
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "build": "tsc -p tsconfig.build.json",
-    "start": "node dist/backend/src/server.js",
+    "start": "node dist/server.js",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
+    "test:integration": "vitest run --config vitest.integration.config.ts --pool=forks --maxWorkers=1 --no-file-parallelism",
     "test:watch": "vitest"
   },
   "dependencies": {
@@ -17,6 +18,7 @@
     "@fastify/rate-limit": "^10.2.2",
     "@prisma/client": "^6.19.3",
     "@sinclair/typebox": "^0.34.33",
+    "@virality/shared": "^0.1.0",
     "dotenv": "^16.4.7",
     "fastify": "^5.2.1"
   },
@@ -25,6 +27,6 @@
     "prisma": "^6.19.3",
     "tsx": "^4.19.3",
     "typescript": "^5.7.3",
-    "vitest": "^3.2.7"
+    "vitest": "^4.1.12"
   }
 }

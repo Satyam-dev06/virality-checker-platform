@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { cn, getScoreGradient, formatScore, getScoreColor } from '@/lib/utils';
 
 interface ScoreBarProps {
@@ -20,34 +20,39 @@ export default function ScoreBar({
   className,
   animateProp = true,
 }: ScoreBarProps) {
-  const [animatedScore, setAnimatedScore] = useState(0);
+  const [animatedScore, setAnimatedScore] = useState(animateProp ? 0 : score);
+  const currentScoreRef = useRef(animatedScore);
 
   useEffect(() => {
     if (!animateProp) {
+      currentScoreRef.current = score;
       setAnimatedScore(score);
       return;
     }
 
     const duration = 800;
     const startTime = Date.now();
-    const startScore = animatedScore;
+    const startScore = currentScoreRef.current;
+    let rafId = 0;
 
     const tick = () => {
       const elapsed = Date.now() - startTime;
       const progress = Math.min(elapsed / duration, 1);
       const eased = 1 - Math.pow(1 - progress, 3);
-      const current = startScore + (score - startScore) * eased;
-      setAnimatedScore(Math.min(current, maxScore));
+      const current = Math.min(startScore + (score - startScore) * eased, maxScore);
+      currentScoreRef.current = current;
+      setAnimatedScore(current);
 
       if (progress < 1) {
-        requestAnimationFrame(tick);
+        rafId = requestAnimationFrame(tick);
       }
     };
 
-    requestAnimationFrame(tick);
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
   }, [score, maxScore, animateProp]);
 
-  const percentage = (animatedScore / maxScore) * 100;
+  const percentage = maxScore > 0 ? Math.min(100, Math.max(0, (animatedScore / maxScore) * 100)) : 0;
   const gradient = getScoreGradient(score);
 
   return (
@@ -64,8 +69,8 @@ export default function ScoreBar({
         <div className="w-full h-2 bg-navy-700 rounded-full overflow-hidden">
           <div
             className={cn(
-              'h-full rounded-full transition-all duration-700 ease-out',
-              gradient.replace('from-', 'bg-').replace('to-', '')
+              'h-full rounded-full transition-all duration-700 ease-out bg-gradient-to-r',
+              gradient
             )}
             style={{ width: `${percentage}%` }}
           />

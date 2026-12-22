@@ -24,9 +24,14 @@ import { useState, useCallback } from 'react';
 interface AnalysisResultsProps {
   result: AnalysisResult | null;
   onRegenerate?: () => void;
+  isRegenerating?: boolean;
 }
 
-export default function AnalysisResults({ result, onRegenerate }: AnalysisResultsProps) {
+export default function AnalysisResults({
+  result,
+  onRegenerate,
+  isRegenerating = false,
+}: AnalysisResultsProps) {
   const [copiedHook, setCopiedHook] = useState<number | null>(null);
 
   const copyToClipboard = useCallback((text: string, index: number) => {
@@ -37,21 +42,41 @@ export default function AnalysisResults({ result, onRegenerate }: AnalysisResult
 
   if (!result) return null;
 
+  const regenerateButton = onRegenerate ? (
+    <button
+      type="button"
+      onClick={onRegenerate}
+      disabled={isRegenerating}
+      className="btn-secondary flex items-center justify-center gap-2 text-sm py-2 px-4 flex-shrink-0 disabled:opacity-50"
+    >
+      <RefreshCw size={16} className={cn(isRegenerating && 'animate-spin')} />
+      {isRegenerating ? 'Re-running…' : 'Re-run Analysis'}
+    </button>
+  ) : null;
+
   return (
     <div className="space-y-6">
-      {/* Prototype Notice */}
-      {result.isPrototype && (
-        <div className="flex items-center gap-3 p-4 rounded-xl bg-yellow-500/5 border border-yellow-500/20">
-          <AlertTriangle size={20} className="text-yellow-400 flex-shrink-0" />
-          <div>
-            <p className="text-sm text-yellow-400 font-medium">Prototype Estimate</p>
-            <p className="text-sm text-gray-400 mt-1 leading-relaxed">
-              This analysis uses heuristic demo scoring. A trained ML model is not yet available.
-              Scores are illustrative estimates, not validated predictions.
-            </p>
+      {/* Prototype Notice & Actions */}
+      {result.isPrototype ? (
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-4 rounded-xl bg-yellow-500/5 border border-yellow-500/20">
+          <div className="flex items-start gap-3">
+            <AlertTriangle size={20} className="text-yellow-400 flex-shrink-0 mt-0.5" />
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="text-sm text-yellow-400 font-medium">Prototype Estimate</p>
+                <PrototypeBadge />
+              </div>
+              <p className="text-sm text-gray-400 mt-1 leading-relaxed">
+                This analysis uses heuristic demo scoring. A trained ML model is not yet available.
+                Scores are illustrative estimates, not validated predictions.
+              </p>
+            </div>
           </div>
+          {regenerateButton}
         </div>
-      )}
+      ) : regenerateButton ? (
+        <div className="flex justify-end">{regenerateButton}</div>
+      ) : null}
 
       {/* Main Score Section */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -263,7 +288,24 @@ export default function AnalysisResults({ result, onRegenerate }: AnalysisResult
       )}
 
       {/* Historical Data Notice */}
-      {!result.historicalDataUsed && (
+      {result.historicalDataUsed ? (
+        <div className="p-4 rounded-xl bg-green-500/5 border border-green-500/20">
+          <p className="text-sm text-green-400 font-medium">Historical Engagement Included</p>
+          <p className="text-sm text-gray-400 mt-1 leading-relaxed">
+            Shareability scoring factored in your provided historical engagement metrics
+            {result.historicalEngagement && (
+              <>
+                {result.historicalEngagement.views !== undefined && ` (Views: ${result.historicalEngagement.views.toLocaleString()}`}
+                {result.historicalEngagement.likes !== undefined && `, Likes: ${result.historicalEngagement.likes.toLocaleString()}`}
+                {result.historicalEngagement.comments !== undefined && `, Comments: ${result.historicalEngagement.comments.toLocaleString()}`}
+                {result.historicalEngagement.shares !== undefined && `, Shares: ${result.historicalEngagement.shares.toLocaleString()}`}
+                {result.historicalEngagement.views !== undefined && ')'}
+              </>
+            )}
+            .
+          </p>
+        </div>
+      ) : (
         <div className="p-4 rounded-xl bg-blue-500/5 border border-blue-500/20">
           <p className="text-sm text-blue-400/80 leading-relaxed">
             <strong className="text-blue-400">Note:</strong> No historical engagement data was provided.

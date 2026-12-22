@@ -3,8 +3,8 @@
 import { useState } from 'react';
 import Header from '@/components/layout/Header';
 import { generateContentIdeas } from '@/lib/demo-data';
-import { ContentIdea, ContentPlatform } from '@/types';
-import { cn, formatScore, getScoreColor, getScoreGradient } from '@/lib/utils';
+import { ContentIdea, ContentPlatform, PLATFORMS, TARGET_AUDIENCES } from '@/types';
+import { cn, formatScore, getScoreColor } from '@/lib/utils';
 import {
   Lightbulb,
   ArrowRight,
@@ -14,12 +14,8 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { PLATFORMS, CONTENT_CATEGORIES, TARGET_AUDIENCES } from '@/types';
-import { useEffect } from 'react';
 
 export default function IdeasPage() {
-  const router = useRouter();
   const [niche, setNiche] = useState('');
   const [audience, setAudience] = useState('Gen Z (18-24)');
   const [platform, setPlatform] = useState<ContentPlatform>('instagram-reels');

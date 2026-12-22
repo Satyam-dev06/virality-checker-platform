@@ -1,10 +1,10 @@
 'use client';
 
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Header from '@/components/layout/Header';
 import { generateTrendTopics } from '@/lib/demo-data';
 import { TrendTopic } from '@/types';
-import { cn, formatNumber } from '@/lib/utils';
+import { cn } from '@/lib/utils';
 import {
   TrendingUp,
   Search,
@@ -19,20 +19,20 @@ import Link from 'next/link';
 
 export default function TrendsPage() {
   const [topics, setTopics] = useState<TrendTopic[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
 
-  const loadTrends = async () => {
+  const loadTrends = useCallback(async () => {
     setIsLoading(true);
-    await new Promise((r) => setTimeout(r, 600));
+    await new Promise((r) => setTimeout(r, 300));
     setTopics(generateTrendTopics());
     setIsLoading(false);
-  };
+  }, []);
 
-  useState(() => {
-    loadTrends();
-  });
+  useEffect(() => {
+    void loadTrends();
+  }, [loadTrends]);
 
   const filtered = topics.filter((t) => {
     const matchesSearch =
@@ -45,19 +45,6 @@ export default function TrendsPage() {
   });
 
   const categories = [...new Set(topics.map((t) => t.category))];
-
-  const getCompetitionColor = (comp: string) => {
-    switch (comp) {
-      case 'low':
-        return 'bg-green-500/20 text-green-400 border-green-500/20';
-      case 'medium':
-        return 'bg-yellow-500/20 text-yellow-400 border-yellow-500/20';
-      case 'high':
-        return 'bg-red-500/20 text-red-400 border-red-500/20';
-      default:
-        return 'bg-gray-500/20 text-gray-400 border-gray-500/20';
-    }
-  };
 
   return (
     <div className="max-w-5xl mx-auto">

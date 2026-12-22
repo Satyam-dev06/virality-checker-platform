@@ -20,8 +20,8 @@ import {
   type ScoringInput,
   type ScoreFactors,
   type ScoringWeights,
-} from '@/lib/scoring';
-import { ContentPlatform } from '@/types';
+  type ContentPlatform,
+} from '../src';
 
 // ---------------------------------------------------------------------------
 // Helpers

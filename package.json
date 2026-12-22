@@ -1,0 +1,49 @@
+{
+  "name": "virality-checker-platform",
+  "private": true,
+  "description": "Root npm workspaces coordinator for Virality Checker Platform (@virality/shared, backend, frontend).",
+  "engines": {
+    "node": "^20.9.0 || >=22.0.0",
+    "npm": ">=10.0.0"
+  },
+  "workspaces": [
+    "packages/shared",
+    "backend",
+    "frontend"
+  ],
+  "overrides": {
+    "next": {
+      "postcss": "8.5.23"
+    },
+    "postcss-selector-parser": "6.1.5",
+    "ajv": {
+      "fast-uri": "3.1.9"
+    },
+    "fast-json-stringify": {
+      "fast-uri": "4.2.3"
+    }
+  },
+  "scripts": {
+    "build:shared": "npm run build --workspace=@virality/shared",
+    "build:backend": "npm run build:shared && npm run prisma:ensure && npm run build --workspace=virality-checker-backend",
+    "build:frontend": "npm run build:shared && npm run build --workspace=frontend",
+    "build": "npm run build:shared && npm run build:backend && npm run build:frontend",
+    "prisma:generate": "npm exec --workspace=virality-checker-backend -- prisma generate --schema prisma/schema.prisma",
+    "prisma:ensure": "node scripts/ensure-prisma-client.cjs",
+    "typecheck:shared": "npm run typecheck --workspace=@virality/shared",
+    "typecheck:backend": "npm run build:shared && npm run prisma:ensure && npm run typecheck --workspace=virality-checker-backend",
+    "typecheck:frontend": "npm run build:shared && npm run typecheck --workspace=frontend",
+    "typecheck": "npm run typecheck:shared && npm run typecheck:backend && npm run typecheck:frontend",
+    "lint": "npm run build:shared && npm run lint --workspace=frontend",
+    "test:shared": "npm test --workspace=@virality/shared",
+    "test:frontend": "npm run build:shared && npm test --workspace=frontend",
+    "test:backend": "npm run build:shared && npm run prisma:ensure && npm test --workspace=virality-checker-backend -- --pool=forks --maxWorkers=1 --no-file-parallelism",
+    "test:integration": "npm run build:shared && npm run prisma:ensure && npm run test:integration --workspace=virality-checker-backend",
+    "test": "npm run test:shared && npm run test:frontend && npm run test:backend",
+    "dev:shared": "npm run dev --workspace=@virality/shared",
+    "dev:backend": "npm run build:shared && npm run prisma:ensure && npm run dev --workspace=virality-checker-backend",
+    "dev:frontend": "npm run build:shared && npm run dev --workspace=frontend",
+    "start:backend": "npm run build:shared && npm run start --workspace=virality-checker-backend",
+    "start:frontend": "npm run build:shared && npm run start --workspace=frontend"
+  }
+}

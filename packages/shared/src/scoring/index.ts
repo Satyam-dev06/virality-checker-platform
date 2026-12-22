@@ -10,12 +10,13 @@
  * - Missing historical engagement data is a documented limitation.
  */
 
-import {
+import type {
   ContentPlatform,
   AnalysisResult,
   ScoreFactors,
   ScoringWeights,
   ScoringInput,
+  HistoricalEngagement,
 } from '../types';
 
 // ---------------------------------------------------------------------------
@@ -178,7 +179,7 @@ const POWER_WORDS = new Set([
   'revealed',
   'shocking',
   'surprising',
-  'don\'t',
+  "don't",
   'stop',
   'start',
   'why',
@@ -209,7 +210,7 @@ function powerWordRatio(text: string): number {
 function numericSpecificity(text: string): number {
   const numbers = text.match(/\d+/g);
   if (!numbers || numbers.length === 0) return 0;
-  return Math.min(numbers.length / Math.max(wordCount(text), 1) * 10, 1);
+  return Math.min((numbers.length / Math.max(wordCount(text), 1)) * 10, 1);
 }
 
 // ---------------------------------------------------------------------------
@@ -329,9 +330,9 @@ function scoreNovelty(input: ScoringInput, text: string): number {
 }
 
 function scoreShareability(
-  input: ScoringInput,
+  _input: ScoringInput,
   text: string,
-  historicalEngagement?: { views?: number; likes?: number; comments?: number; shares?: number }
+  historicalEngagement?: HistoricalEngagement
 ): number {
   let base = 50;
 
@@ -339,7 +340,6 @@ function scoreShareability(
   const pwRatio = powerWordRatio(text);
   const avgSentenceLength = avgWordsPerSentence(text);
 
-  const lower = text.toLowerCase();
   if (
     /(\d+\.|\d+ \/ \d+|steps?|ways?|tips|habits|rules|lessons)/i.test(text)
   ) {
@@ -380,7 +380,7 @@ function scoreShareability(
   return clamp(base, 0, 100);
 }
 
-function scoreEmotionalAppeal(input: ScoringInput, text: string): number {
+function scoreEmotionalAppeal(_input: ScoringInput, text: string): number {
   let base = 50;
 
   const lower = text.toLowerCase();
@@ -447,8 +447,6 @@ function scoreTrendAlignment(
   platform: ContentPlatform
 ): number {
   let base = 45;
-
-  const lower = text.toLowerCase();
 
   if (input.category.toLowerCase().includes('news')) {
     base += 15;
@@ -552,11 +550,6 @@ export function analyzeContent(
   return raw;
 }
 
-/** Extract description-only text for factors that should not be influenced by the title. */
-function descriptionOnly(input: ScoringInput): string {
-  return input.description;
-}
-
 /** Clamp a number between min and max. */
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
@@ -587,7 +580,6 @@ export function buildAnalysisResult(
   hasHistoricalData: boolean
 ): AnalysisResult {
   // ScoreFactors is guaranteed to have overallScore at this point
-  const _overall = factors.overallScore;
   const potentialLevel =
     factors.overallScore >= 70 ? 'high' : factors.overallScore >= 40 ? 'medium' : 'low';
 
@@ -754,61 +746,3 @@ function getPlatformSuggestions(
 
   return suggestions;
 }
-
-// ---------------------------------------------------------------------------
-// Validation helpers
-// ---------------------------------------------------------------------------
-
-export interface ValidationResult {
-  valid: boolean;
-  errors: Record<string, string>;
-}
-
-export function validateAnalysisInput(input: {
-  title: string;
-  description: string;
-  platform: ContentPlatform;
-  category: string;
-  targetAudience: string;
-}): ValidationResult {
-  const errors: Record<string, string> = {};
-
-  if (!input.title || input.title.trim().length === 0) {
-    errors.title = 'Title or idea is required';
-  } else if (input.title.trim().length < 4) {
-    errors.title = 'Title must be at least 4 characters';
-  } else if (input.title.trim().length > 200) {
-    errors.title = 'Title must be under 200 characters';
-  }
-
-  if (!input.description || input.description.trim().length === 0) {
-    errors.description = 'Description or script is required';
-  } else if (input.description.trim().length < 15) {
-    errors.description = 'Description must be at least 15 characters';
-  } else if (input.description.trim().length > 5000) {
-    errors.description = 'Description must be under 5000 characters';
-  }
-
-  if (!input.platform) {
-    errors.platform = 'Platform is required';
-  }
-
-  if (!input.category) {
-    errors.category = 'Category is required';
-  }
-
-  if (!input.targetAudience) {
-    errors.targetAudience = 'Target audience is required';
-  }
-
-  return {
-    valid: Object.keys(errors).length === 0,
-    errors,
-  };
-}
-
-// ---------------------------------------------------------------------------
-// Type exports (re-exported for convenience)
-// ---------------------------------------------------------------------------
-
-export type { ScoringWeights, ScoreFactors, ScoringInput };

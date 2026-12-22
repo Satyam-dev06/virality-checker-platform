@@ -16,6 +16,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import { buildApp } from '../src/app';
+import { MAX_HISTORICAL_ENGAGEMENT_METRIC } from '../src/schemas/analysis.schema';
 import { PROTOTYPE_NOTICE, type AnalysisService } from '../src/services/analysis.service';
 
 const VALID_BODY = {
@@ -126,6 +127,57 @@ describe('POST /api/analyze — valid request', () => {
     const payload = res.json();
     expect(payload.data.hashtags).toEqual(['#ai', '#tools']);
     expect(payload.data.historicalDataUsed).toBe(true);
+    expect(payload.data.historicalEngagement).toEqual({
+      views: 10000,
+      likes: 2000,
+      comments: 300,
+      shares: 500,
+    });
+  });
+
+  it('preserves zero values in historical engagement while reporting historicalDataUsed=false when views=0', async () => {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/analyze',
+      payload: {
+        ...VALID_BODY,
+        historicalEngagement: { views: 0, likes: 0, comments: 0, shares: 0 },
+      },
+    });
+    expect(res.statusCode).toBe(200);
+    const payload = res.json();
+    expect(payload.data.historicalDataUsed).toBe(false);
+    expect(payload.data.historicalEngagement).toEqual({
+      views: 0,
+      likes: 0,
+      comments: 0,
+      shares: 0,
+    });
+  });
+
+  it('accepts historical engagement metrics at the chosen maximum (1_000_000_000_000)', async () => {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/analyze',
+      payload: {
+        ...VALID_BODY,
+        historicalEngagement: {
+          views: MAX_HISTORICAL_ENGAGEMENT_METRIC,
+          likes: MAX_HISTORICAL_ENGAGEMENT_METRIC,
+          comments: 12_345,
+          shares: 0,
+        },
+      },
+    });
+    expect(res.statusCode).toBe(200);
+    const payload = res.json();
+    expect(payload.data.historicalDataUsed).toBe(true);
+    expect(payload.data.historicalEngagement).toEqual({
+      views: MAX_HISTORICAL_ENGAGEMENT_METRIC,
+      likes: MAX_HISTORICAL_ENGAGEMENT_METRIC,
+      comments: 12_345,
+      shares: 0,
+    });
   });
 
   it('works with only the required fields', async () => {
@@ -143,6 +195,7 @@ describe('POST /api/analyze — valid request', () => {
     expect(res.statusCode).toBe(200);
     const payload = res.json();
     expect(payload.data.historicalDataUsed).toBe(false);
+    expect(payload.data.historicalEngagement).toBeUndefined();
     expect(payload.data.hashtags).toEqual([]);
   });
 });
@@ -391,6 +444,39 @@ describe('POST /api/analyze — invalid numeric fields', () => {
       method: 'POST',
       url: '/api/analyze',
       payload: { ...VALID_BODY, historicalEngagement: { views: -100 } },
+    });
+    expect(res.statusCode).toBe(400);
+  });
+
+  it('rejects decimal historical engagement values', async () => {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/analyze',
+      payload: { ...VALID_BODY, historicalEngagement: { likes: 12.5 } },
+    });
+    expect(res.statusCode).toBe(400);
+  });
+
+  it('rejects historical engagement values one above the maximum', async () => {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/analyze',
+      payload: {
+        ...VALID_BODY,
+        historicalEngagement: { views: MAX_HISTORICAL_ENGAGEMENT_METRIC + 1 },
+      },
+    });
+    expect(res.statusCode).toBe(400);
+  });
+
+  it('rejects unsafe JavaScript integer values for historical engagement', async () => {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/analyze',
+      payload: {
+        ...VALID_BODY,
+        historicalEngagement: { views: Number.MAX_SAFE_INTEGER + 1 },
+      },
     });
     expect(res.statusCode).toBe(400);
   });

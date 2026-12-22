@@ -6,6 +6,7 @@ export default defineConfig({
     globals: true,
     environment: 'node',
     include: ['tests/**/*.test.ts'],
+    exclude: ['tests/integration-postgres.test.ts'],
     setupFiles: ['tests/setup.ts'],
   },
   resolve: {

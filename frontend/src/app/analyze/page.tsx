@@ -2,23 +2,13 @@
 
 import { useState } from 'react';
 import Header from '@/components/layout/Header';
-import AnalysisForm from '@/components/analyze/AnalysisForm';
+import AnalysisForm, { type AnalysisFormValues } from '@/components/analyze/AnalysisForm';
 import AnalysisResults from '@/components/analyze/AnalysisResults';
 import { analyzeContent, ApiError, getApiBaseUrl } from '@/lib/api';
-import { validateAnalysisInput } from '@/lib/scoring';
-import { AnalysisResult, ContentPlatform } from '@/types';
+import { buildAnalyzePayload, validateAnalyzeForm } from '@/lib/analyze-input';
+import { AnalysisResult } from '@/types';
 import { Sparkles, ArrowLeft, AlertTriangle, WifiOff } from 'lucide-react';
 import Link from 'next/link';
-
-interface SubmittedFormData {
-  title: string;
-  description: string;
-  platform: 'instagram-reels' | 'youtube-shorts' | 'linkedin' | 'x';
-  category: string;
-  targetAudience: string;
-  hashtags: string;
-  creatorFollowerCount: string;
-}
 
 export default function AnalyzePage() {
   const [result, setResult] = useState<AnalysisResult | null>(null);
@@ -31,19 +21,13 @@ export default function AnalyzePage() {
    * Failures are always surfaced to the user — there is no silent fallback
    * to demo data.
    */
-  const submitToApi = async (data: SubmittedFormData): Promise<void> => {
+  const submitToApi = async (data: AnalysisFormValues): Promise<void> => {
     setIsSubmitting(true);
     setError(null);
     setIsApiUnavailable(false);
 
     // Client-side pre-validation (fast feedback before a network round trip)
-    const validation = validateAnalysisInput({
-      title: data.title,
-      description: data.description,
-      platform: data.platform as ContentPlatform,
-      category: data.category,
-      targetAudience: data.targetAudience,
-    });
+    const validation = validateAnalyzeForm(data);
 
     if (!validation.valid) {
       setError(Object.values(validation.errors)[0]);
@@ -52,17 +36,7 @@ export default function AnalyzePage() {
     }
 
     try {
-      const analysisResult = await analyzeContent({
-        title: data.title.trim(),
-        description: data.description.trim(),
-        platform: data.platform as ContentPlatform,
-        category: data.category,
-        targetAudience: data.targetAudience,
-        hashtags: data.hashtags.trim() || undefined,
-        creatorFollowerCount: data.creatorFollowerCount
-          ? Number.parseInt(data.creatorFollowerCount, 10)
-          : undefined,
-      });
+      const analysisResult = await analyzeContent(buildAnalyzePayload(data));
       setResult(analysisResult);
     } catch (err) {
       if (err instanceof ApiError) {
@@ -87,6 +61,22 @@ export default function AnalyzePage() {
       hashtags: Array.isArray(result.hashtags) ? result.hashtags.join(', ') : result.hashtags,
       creatorFollowerCount:
         result.creatorFollowerCount !== undefined ? String(result.creatorFollowerCount) : '',
+      historicalViews:
+        result.historicalEngagement?.views !== undefined
+          ? String(result.historicalEngagement.views)
+          : '',
+      historicalLikes:
+        result.historicalEngagement?.likes !== undefined
+          ? String(result.historicalEngagement.likes)
+          : '',
+      historicalComments:
+        result.historicalEngagement?.comments !== undefined
+          ? String(result.historicalEngagement.comments)
+          : '',
+      historicalShares:
+        result.historicalEngagement?.shares !== undefined
+          ? String(result.historicalEngagement.shares)
+          : '',
     });
   };
 
@@ -144,7 +134,11 @@ export default function AnalyzePage() {
         </div>
       ) : (
         /* Results Section */
-        <AnalysisResults result={result} onRegenerate={handleRegenerate} />
+        <AnalysisResults
+          result={result}
+          onRegenerate={handleRegenerate}
+          isRegenerating={isSubmitting}
+        />
       )}
 
       {/* Empty state when no results */}

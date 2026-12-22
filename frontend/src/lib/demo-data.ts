@@ -260,10 +260,10 @@ export function generateContentIdeas(params: {
   ];
 
   const ctas = [
-    'Save this for your next ${params.niche.toLowerCase()} project',
+    `Save this for your next ${params.niche.toLowerCase()} project`,
     'Share this with someone who needs to hear it',
-    'Comment with your biggest ${params.niche.toLowerCase()} challenge',
-    'Follow for more ${params.niche.toLowerCase()} tips and insights',
+    `Comment with your biggest ${params.niche.toLowerCase()} challenge`,
+    `Follow for more ${params.niche.toLowerCase()} tips and insights`,
     'Try this and let me know how it goes in the comments',
     'Bookmark this for your next content planning session',
     'Tag a friend who should see this',
@@ -277,13 +277,11 @@ export function generateContentIdeas(params: {
     return {
       id: `idea-${i + 1}-${Date.now()}`,
       title: `${params.niche} Idea #${i + 1}`,
-      hook: hooks[i % hooks.length].replace('${params.niche.toLowerCase()}', params.niche.toLowerCase()).replace('${params.targetAudience.toLowerCase()}', params.targetAudience.toLowerCase()),
+      hook: hooks[i % hooks.length],
       format: formats[i % formats.length],
       targetAudience: params.targetAudience,
       reason: reasons[i % reasons.length],
-      callToAction: ctas[i % ctas.length]
-        .replace('${params.niche.toLowerCase()}', params.niche.toLowerCase())
-        .replace('${params.targetAudience.toLowerCase()}', params.targetAudience.toLowerCase()),
+      callToAction: ctas[i % ctas.length],
       estimatedScore: Math.round(score * 10) / 10,
     };
   });
@@ -297,7 +295,7 @@ export function generateTrendTopics(): TrendTopic[] {
   const rng = seededRandom(42);
 
   const topicTemplates = [
-    { name: 'Micro-Learning Moments', category: 'Education' },
+    { name: 'Micro-Learning Moments', category: 'Educational' },
     { name: 'Behind-the-Scenes Authenticity', category: 'Lifestyle' },
     { name: 'AI-Assisted Productivity', category: 'Tech & Innovation' },
     { name: 'Nostalgia Content Revival', category: 'Entertainment' },

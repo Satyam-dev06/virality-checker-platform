@@ -16,46 +16,51 @@ This is a **prototype demo**. All scores shown are heuristic estimates, NOT pred
 - Recharts for visualizations
 - Lucide icons
 
-### Backend (Planned)
+### Backend (Implemented for Content Analyzer & History)
 - Node.js + TypeScript
-- Fastify for REST APIs
+- Fastify 5 for REST APIs (`/api/health`, `/api/analyze`, `/api/analyses`)
 
 ### ML Service (Planned)
 - Python + FastAPI
 - XGBoost, scikit-learn, Sentence Transformers
 
-### Database (Planned)
-- PostgreSQL + Prisma ORM
-- Redis for caching
+### Database (Implemented for Analyses; Migrations Added; Auth Planned)
+- PostgreSQL + Prisma ORM (`analyses` table; SQL migrations in `backend/prisma/migrations/`)
+- Redis for caching (Planned)
 
 ## Getting Started
 
 ### Prerequisites
-- Node.js 20+
-- npm 10+
+- Node.js >= 20.9 (or >= 22)
+- npm >= 10
 
-### Installation
+### Installation (From Repository Root)
+
+Because npm 11 skips `@prisma/client` postinstall lifecycle scripts unless explicitly allowed, run `prisma:generate` right after `npm ci`:
 
 ```bash
-cd frontend
-npm install
+npm ci
+npm run prisma:generate
 ```
 
-### Development
+### Development & Verification (From Repository Root)
 
 ```bash
-cd frontend
-npm run dev
+npm run dev:backend   # builds @virality/shared, generates Prisma Client, starts Fastify API
+npm run dev:frontend  # builds @virality/shared, starts Next.js app on http://localhost:3000
+npm run typecheck     # typechecks @virality/shared, backend, and frontend
+npm run lint          # runs frontend ESLint checks
+npm run test          # runs shared, frontend, and backend Vitest suites
 ```
 
 Open [http://localhost:3000](http://localhost:3000) in your browser.
 
-### Build
+### Build (From Repository Root)
 
 ```bash
-cd frontend
-npm run build
-npm start
+npm run build         # builds @virality/shared, generates Prisma Client, builds backend & frontend
+npm run start:backend
+npm run start:frontend
 ```
 
 ## Features
@@ -98,9 +103,8 @@ npm start
 - Problem clarity, differentiation, social sharing potential scores
 
 ### Analysis History
-- Search and filter past analyses
-- Delete functionality
-- Demo data pre-populated
+- Search and filter past analyses stored in PostgreSQL
+- View detailed breakdowns and delete saved records
 
 ## Architecture
 
@@ -144,10 +148,13 @@ Copy `.env.example` to `.env.local`:
 cp .env.example .env.local
 ```
 
-Required variables:
-- `DATABASE_URL` — PostgreSQL connection string
-- `REDIS_URL` — Redis connection string
-- `ML_SERVICE_URL` — FastAPI ML service endpoint
+Frontend (`frontend/.env.local`):
+- `NEXT_PUBLIC_API_URL` — Fastify backend base URL (defaults to `http://localhost:4000`)
+
+Backend (`backend/.env`) & Future Services:
+- `DATABASE_URL` — PostgreSQL connection string (used by `backend/`)
+- `REDIS_URL` — Redis connection string (Planned)
+- `ML_SERVICE_URL` — FastAPI ML service endpoint (Planned)
 
 ## ML Pipeline Stages
 

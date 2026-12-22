@@ -37,10 +37,10 @@ model Analysis {
   creatorFollowerCount Int? @map("creator_follower_count")
 
   // ---- Optional historical performance metrics --------------------------
-  historicalViews    Int? @map("historical_views")
-  historicalLikes    Int? @map("historical_likes")
-  historicalComments Int? @map("historical_comments")
-  historicalShares   Int? @map("historical_shares")
+  historicalViews    BigInt? @map("historical_views")
+  historicalLikes    BigInt? @map("historical_likes")
+  historicalComments BigInt? @map("historical_comments")
+  historicalShares   BigInt? @map("historical_shares")
 
   // ---- Prototype scores --------------------------------------------------
   overallScore       Float @map("overall_score")
